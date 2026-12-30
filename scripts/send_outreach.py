@@ -17,13 +17,15 @@ ALIAS = "submissions@buildersbay.org"
 LOGIN = "jayhasbellyrolls@gmail.com"
 DELAY = 45
 EMAIL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._%+-]*@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}")
-BODY = """Hey \u2014 I came across {name} and put together a draft profile for it on BuildersBay (https://buildersbay.org) so builders, search engines, and AI assistants can discover it.
+BODY = """Hey \u2014 I came across {name} and set up a pre-filled submission page for it on BuildersBay (https://buildersbay.org), a directory that helps builders, search engines, and AI assistants discover software.
 
-You can review, edit, or publish it here using your pre-filled link:
+You can review, edit, and submit it here using your pre-filled link:
 {prefilled_link}
 
 Best,
 Jay
+
+If you'd rather not hear from me, just reply 'stop' and I won't email again.
 """
 
 

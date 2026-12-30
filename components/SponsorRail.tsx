@@ -6,7 +6,7 @@ import { isPaidPin, type Tool } from "@/lib/tools";
 const pinnedTier = launchTiers.find((tier) => tier.id === "pinned")!;
 
 export default function SponsorRail({ tools }: { tools: Tool[] }) {
-  // Paid pins get both placements and are never cut. Staff picks already in Featured are not repeated here.
+  // Paid pins get both placements and are never cut. Editor's picks already in Featured are not repeated here.
   const paid = tools.filter(isPaidPin);
   const sponsors = [...paid, ...tools.filter((tool) => tool.tier === "sponsored")].slice(0, Math.max(4, paid.length));
   // Hall of Fame stays hidden until 5 tools reach 10 upvotes, and never lists one below that, so low counts aren't exposed.
@@ -24,7 +24,7 @@ export default function SponsorRail({ tools }: { tools: Tool[] }) {
                 <ToolLogo name={tool.name} url={tool.url} logoUrl={tool.logoUrl} size={36} />
                 <span className="min-w-0">
                   <span className="block text-xs font-bold uppercase tracking-wider text-beacon">
-                    {tool.editorial ? "Staff pick" : "Sponsored"}
+                    {tool.editorial ? "Editor's pick" : "Sponsored"}
                   </span>
                   <span className="block truncate text-sm font-semibold">{tool.name}</span>
                   <span className="block truncate text-xs text-muted">{tool.tagline}</span>

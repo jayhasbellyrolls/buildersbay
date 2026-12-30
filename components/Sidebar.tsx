@@ -6,7 +6,6 @@ export interface FilterGroup {
   label: string;
   options: readonly string[];
   value: string | null;
-  count: (option: string) => number;
   onSelect: (option: string | null) => void;
 }
 
@@ -37,10 +36,9 @@ export default function Sidebar({ groups }: { groups: FilterGroup[] }) {
                       type="button"
                       aria-pressed={active}
                       onClick={() => group.onSelect(active ? null : option)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm ${active ? "bg-indigo-500/15 font-semibold text-cobalt-dark" : "text-zinc-300 hover:bg-zinc-900"}`}
+                      className={`w-full rounded-md px-2 py-1 text-left text-sm ${active ? "bg-indigo-500/15 font-semibold text-cobalt-dark" : "text-zinc-300 hover:bg-zinc-900"}`}
                     >
                       {option}
-                      <span className="text-xs tabular-nums text-muted">{group.count(option)}</span>
                     </button>
                   </li>
                 );

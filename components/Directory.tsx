@@ -79,23 +79,21 @@ export default function Directory({ tools }: { tools: Tool[] }) {
           groups={[
             {
               label: "Platforms",
-              options: platforms,
+              // "AI" duplicates the "AI Tools" category.
+              options: platforms.filter((p) => p !== "AI"),
               value: platform,
-              count: (option) => tools.filter((t) => t.platforms.some((p) => p === option)).length,
               onSelect: (value) => select(() => setPlatform(value)),
             },
             {
               label: "Categories",
               options: categories,
               value: category,
-              count: (option) => tools.filter((t) => t.category === option).length,
               onSelect: (value) => select(() => setCategory(value as Category | null)),
             },
             {
               label: "Popular alternatives",
               options: popularAlternatives,
               value: alternative,
-              count: (option) => tools.filter((t) => t.alternativesTo.includes(option)).length,
               onSelect: (value) => select(() => setAlternative(value)),
             },
           ]}
@@ -144,7 +142,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
 
         <section id="featured" aria-labelledby="featured-heading" className="mt-5 scroll-mt-16">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="featured-heading" className="font-display text-lg font-bold">★ {pinned.every((t) => t.editorial) ? "Staff picks" : "Featured"}</h2>
+            <h2 id="featured-heading" className="font-display text-lg font-bold">★ {pinned.every((t) => t.editorial) ? "Editor's picks" : "Featured"}</h2>
             <Link href="/submit?tier=pinned" className="text-sm font-semibold text-beacon hover:underline">
               Get featured here ({pinnedPrice}) →
             </Link>
@@ -179,7 +177,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
             </div>
           </div>
           <p role="status" className="mt-1 text-xs text-muted">
-            {results.length} {results.length === 1 ? "tool" : "tools"}
+            {filtered && `${results.length} ${results.length === 1 ? "tool" : "tools"}`}
             {platform && ` · ${platform}`}
             {alternative && ` · alternatives to ${alternative}`}
             {filtered && (

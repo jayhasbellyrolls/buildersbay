@@ -22,11 +22,10 @@ export const metadata: Metadata = {
     siteName: siteConfig.name,
     locale: "en_US",
     url: "./",
-    images: [{ url: "/buildersbay_icon.png", alt: `${siteConfig.name} logo` }],
   },
+  // The social image comes from app/opengraph-image.tsx, which X uses too.
   twitter: {
-    card: "summary",
-    images: ["/buildersbay_icon.png"],
+    card: "summary_large_image",
   },
 };
 

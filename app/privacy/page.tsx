@@ -32,6 +32,13 @@ export default function PrivacyPage() {
         We briefly keep IP addresses in memory to limit abuse of our forms. Your upvotes are saved in your own browser, and so is an unfinished submission form (in that tab only).
       </p>
 
+      <h2 className={heading}>Product analytics</h2>
+      <p className="mt-2">
+        We use PostHog for privacy-conscious product analytics: pageviews, submission funnel events (such as fetching site
+        details, a free submission or starting checkout) and interactions such as clicks. PostHog uses cookies and local
+        storage in your browser to tell visits apart.
+      </p>
+
       <h2 className={heading}>Your choices</h2>
       <p className="mt-2">
         To see, correct or delete your information, or to remove a listing, email{" "}
