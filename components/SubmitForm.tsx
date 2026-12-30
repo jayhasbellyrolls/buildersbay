@@ -2,20 +2,29 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import AlternativesPicker from "@/components/AlternativesPicker";
+import { clearDraft, readDraft, writeDraft } from "@/lib/draft";
 import { launchTiers, type LaunchTierId } from "@/lib/launchTiers";
-import { categories, platforms, pricingModels, type Platform } from "@/lib/tools";
+import { categories, maxAlternatives, platforms, pricingModels, type Platform } from "@/lib/tools";
 
 const field = "mt-1 w-full rounded-xl border border-line bg-paper px-3 py-2 font-normal";
-const button = "rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-60";
+const button =
+  "inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-60";
+
+function Spinner() {
+  return <span aria-hidden="true" className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />;
+}
+
+// Only our own messages reach the page. Browser errors such as "Failed to fetch" get the fallback.
+const friendly = (e: unknown, fallback: string) => (e instanceof Error && e.name === "Error" && e.message ? e.message : fallback);
 
 type Result = { heading: string; body: string };
 
 export default function SubmitForm({
   initialUrl,
   initialName,
-  initialTier = "fast-track",
+  initialTier,
   canceled = false,
   claimName,
   initial = {},
@@ -34,32 +43,96 @@ export default function SubmitForm({
     platforms?: Platform[];
   };
 }) {
-  const [form, setForm] = useState({
-    name: initialName,
-    url: initialUrl,
-    tagline: initial.tagline ?? "",
-    description: initial.description ?? "",
-    category: initial.category ?? (categories[0] as string),
-    pricingModel: initial.pricingModel ?? (pricingModels[0] as string),
-    suggestion: "",
-    founderEmail: "",
-  });
-  const [alternatives, setAlternatives] = useState(initial.alternativesTo?.slice(0, 5) ?? []);
-  const [selectedPlatforms, setSelectedPlatforms] = useState<Platform[]>(initial.platforms ?? ["Web"]);
+  // The form as it first opened, used to reset it and to tell whether anything has changed.
+  const [pristine] = useState(() => ({
+    form: {
+      name: initialName,
+      url: initialUrl,
+      tagline: initial.tagline ?? "",
+      description: initial.description ?? "",
+      category: initial.category ?? (categories[0] as string),
+      pricingModel: initial.pricingModel ?? (pricingModels[0] as string),
+      suggestion: "",
+      founderEmail: "",
+    },
+    alternatives: initial.alternativesTo?.slice(0, maxAlternatives) ?? [],
+    platforms: initial.platforms ?? (["Web"] as Platform[]),
+    tier: initialTier ?? ("fast-track" as LaunchTierId),
+  }));
+  const [form, setForm] = useState(pristine.form);
+  const [alternatives, setAlternatives] = useState(pristine.alternatives);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<Platform[]>(pristine.platforms);
   const [honeypot, setHoneypot] = useState("");
-  const [tier, setTier] = useState<LaunchTierId>(initialTier);
+  const [tier, setTier] = useState<LaunchTierId>(pristine.tier);
+  const [queuedUrl, setQueuedUrl] = useState("");
   const [favicon, setFavicon] = useState("");
   const [fetching, setFetching] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<LaunchTierId | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const resultBox = useRef<HTMLDivElement>(null);
+  const changed = useRef(false);
+  const submitted = useRef(false);
+
+  const entry = `${initialUrl}|${initialName}`;
+  const draftInfo = { entry, entryTier: initialTier ?? "", claim: claimName ?? "" };
+
+  // Restore the draft after hydration (the server can't see sessionStorage).
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      const draft = active ? readDraft() : null;
+      if (!draft || draft.claim !== (claimName ?? "")) return;
+      // A link that prefills a different tool wins over an older draft.
+      if (!canceled && (initialUrl || initialName) && draft.entry !== `${initialUrl}|${initialName}`) return;
+      setForm((f) => ({ ...f, ...draft.form }));
+      setAlternatives(draft.alternatives);
+      setSelectedPlatforms(draft.platforms);
+      setQueuedUrl(draft.queuedUrl);
+      // Likewise a link asking for a different tier, such as "Get featured here".
+      if (canceled || !initialTier || draft.entryTier === initialTier) setTier(draft.tier);
+    });
+    return () => {
+      active = false;
+    };
+  }, [canceled, claimName, initialName, initialTier, initialUrl]);
+
+  useEffect(() => {
+    if (result) return;
+    const current = { form, alternatives, platforms: selectedPlatforms, tier };
+    // An untouched form must not overwrite a saved draft.
+    if (!changed.current && JSON.stringify(current) === JSON.stringify(pristine)) return;
+    changed.current = true;
+    writeDraft({ ...current, queuedUrl, entry, entryTier: initialTier ?? "", claim: claimName ?? "" });
+  }, [form, alternatives, selectedPlatforms, tier, queuedUrl, result, pristine, entry, initialTier, claimName]);
+
+  const reset = useCallback(() => {
+    submitted.current = false;
+    changed.current = false;
+    setForm(pristine.form);
+    setAlternatives(pristine.alternatives);
+    setSelectedPlatforms(pristine.platforms);
+    setTier(pristine.tier);
+    setQueuedUrl("");
+    setFavicon("");
+    setNotice("");
+    setError("");
+    setResult(null);
+  }, [pristine]);
+
+  // Cache Components hides this page instead of unmounting it, so clear an old confirmation on the way out.
+  useLayoutEffect(
+    () => () => {
+      if (submitted.current) reset();
+    },
+    [reset],
+  );
 
   // Coming back from Stripe can restore this page from the browser cache with the button still disabled.
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) setSending(false);
+      if (event.persisted) setSending(null);
     };
     window.addEventListener("pageshow", restore);
     return () => window.removeEventListener("pageshow", restore);
@@ -83,7 +156,8 @@ export default function SubmitForm({
     setNotice("");
     try {
       const res = await fetch(`/api/fetch-meta?url=${encodeURIComponent(form.url)}`);
-      const data = (await res.json()) as { title?: string; description?: string; favicon?: string; error?: string };
+      // A server error page isn't JSON, so read it as empty and use the fallback message.
+      const data = (await res.json().catch(() => ({}))) as { title?: string; description?: string; favicon?: string; error?: string };
       if (!res.ok) throw new Error(data.error);
       // Titles usually read "Name | Slogan" in either order; the shortest part is normally the name.
       const parts = (data.title ?? "").split(/\s+[|–—·-]\s+|:\s+/).filter(Boolean);
@@ -100,10 +174,17 @@ export default function SubmitForm({
       setFavicon(data.favicon ?? "");
       setNotice(name || tagline ? "Filled in what we found. Check it before you submit." : "No details found on that page.");
     } catch (e) {
-      setNotice(e instanceof Error && e.message ? e.message : "Couldn’t fetch that site. Fill in the details yourself.");
+      setNotice(friendly(e, "Couldn’t fetch that site. Fill in the details yourself."));
     } finally {
       setFetching(false);
     }
+  }
+
+  // Enter in the URL box fetches the details instead of submitting the whole form.
+  function onUrlKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (form.url.trim() && !fetching) void fetchInfo();
   }
 
   function submit(event: React.SyntheticEvent) {
@@ -111,11 +192,23 @@ export default function SubmitForm({
     void send(tier);
   }
 
-  async function send(chosen: LaunchTierId, isUpgrade = false) {
+  async function send(chosen: LaunchTierId, fromQueue = false) {
     setError("");
-    setSending(true);
+    setSending(chosen);
     try {
       const free = chosen === "standard";
+      const isUpgrade = !free && (fromQueue || queuedUrl === form.url);
+      // Save before leaving for Stripe, with the tier being paid for.
+      if (!free) {
+        writeDraft({
+          ...draftInfo,
+          form,
+          alternatives,
+          platforms: selectedPlatforms,
+          tier: chosen,
+          queuedUrl: isUpgrade ? form.url : queuedUrl,
+        });
+      }
       const res = await fetch(free ? "/api/submit" : "/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -129,21 +222,26 @@ export default function SubmitForm({
           ...(isUpgrade && { isUpgrade }),
         }),
       });
-      const data = (await res.json()) as { url?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string };
       if (!res.ok) throw new Error(data.error);
       if (!free) {
         if (!data.url) throw new Error();
         window.location.assign(data.url);
         return; // Stay disabled while the browser leaves for Stripe.
       }
+      // Never confirm, or clear the draft, unless our API said it received the submission.
+      if (!data.ok) throw new Error();
+      submitted.current = true;
+      clearDraft();
+      setQueuedUrl(form.url);
       setResult({
         heading: "You’re in the Standard Queue",
-        body: `${form.name} is in line for review. The current estimated wait is 4–6 weeks.`,
+        body: `${form.name} is in the standard review queue (estimated 4–6 weeks).`,
       });
-      setSending(false);
+      setSending(null);
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "Submission failed. Try again.");
-      setSending(false);
+      setError(friendly(e, "Submission failed. Check your connection and try again."));
+      setSending(null);
     }
   }
 
@@ -153,23 +251,28 @@ export default function SubmitForm({
         <h2 className="font-display text-2xl font-bold">{result.heading}</h2>
         <p className="mt-3 break-words text-muted">{result.body}</p>
         <div className="mt-6 border-t border-line pt-6">
-          <p className="font-semibold">Don’t want to wait 4–6 weeks?</p>
+          <p className="font-semibold">Want to go live sooner?</p>
           <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-            <button type="button" disabled={sending} onClick={() => send("fast-track", true)} className={button}>
+            <button type="button" disabled={sending !== null} onClick={() => send("fast-track", true)} className={button}>
+              {sending === "fast-track" && <Spinner />}
               Skip the Queue for $19
             </button>
             <button
               type="button"
-              disabled={sending}
+              disabled={sending !== null}
               onClick={() => send("pinned", true)}
-              className="rounded-lg bg-beacon px-5 py-2.5 font-semibold text-paper hover:brightness-110 disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-beacon px-5 py-2.5 font-semibold text-paper hover:brightness-110 disabled:opacity-60"
             >
+              {sending === "pinned" && <Spinner />}
               Pin to Top of Homepage for $49 / 30 days
             </button>
           </div>
           {error && <p role="alert" className="mt-3 text-red-400">{error}</p>}
         </div>
-        <Link href="/" className="mt-6 inline-block font-semibold text-cobalt hover:underline">Back to the directory</Link>
+        <div className="mt-6 flex flex-wrap gap-6">
+          <button type="button" onClick={reset} className="font-semibold text-cobalt hover:underline">Submit another tool</button>
+          <Link href="/" className="font-semibold text-cobalt hover:underline">Back to the directory</Link>
+        </div>
       </div>
     );
   }
@@ -188,8 +291,9 @@ export default function SubmitForm({
         </p>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-60 flex-1">Website URL<input {...bind("url")} required inputMode="url" placeholder="https://yourtool.com" /></label>
-        <button type="button" onClick={fetchInfo} disabled={fetching || !form.url.trim()} className={button}>
+        <label className="min-w-60 flex-1">Website URL<input {...bind("url")} onKeyDown={onUrlKeyDown} required inputMode="url" placeholder="https://yourtool.com" /></label>
+        <button type="button" onClick={fetchInfo} disabled={fetching || !form.url.trim()} aria-busy={fetching} className={button}>
+          {fetching && <Spinner />}
           {fetching ? "Fetching…" : "Fetch Info"}
         </button>
       </div>
@@ -247,8 +351,9 @@ export default function SubmitForm({
 
       {error && <p role="alert" className="text-red-400">{error}</p>}
       {duplicatePath && <Link href={duplicatePath} className="block text-cobalt underline">Go to the existing listing</Link>}
-      <button type="submit" disabled={sending || selectedPlatforms.length === 0} className={button}>
-        {sending ? "Sending…" : tier === "standard" ? "Join the free queue" : `Continue to Stripe Checkout ($${amount}) →`}
+      <button type="submit" disabled={sending !== null || selectedPlatforms.length === 0} aria-busy={sending !== null} className={button}>
+        {sending !== null && <Spinner />}
+        {sending !== null ? "Sending…" : tier === "standard" ? "Join the free queue" : `Continue to Stripe Checkout ($${amount}) →`}
       </button>
       {selectedPlatforms.length === 0 && <p className="font-normal text-muted">Choose at least one platform.</p>}
       {tier !== "standard" && <p className="text-xs font-normal text-muted">One-time charge, paid on Stripe’s secure checkout.</p>}

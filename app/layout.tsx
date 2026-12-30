@@ -13,6 +13,20 @@ export const metadata: Metadata = {
   metadataBase: new URL(`https://${siteConfig.domain}`),
   title: `${siteConfig.name}: ${siteConfig.tagline}`,
   description: siteConfig.tagline,
+  // "./" resolves against each page's own path, so subpages don't claim to be the homepage.
+  alternates: { canonical: "./" },
+  // No title or description here: each page's own are used.
+  openGraph: {
+    type: "website",
+    siteName: siteConfig.name,
+    locale: "en_US",
+    url: "./",
+    images: [{ url: "/buildersbay_icon.png", alt: `${siteConfig.name} logo` }],
+  },
+  twitter: {
+    card: "summary",
+    images: ["/buildersbay_icon.png"],
+  },
 };
 
 const hashLink = (hash: string) => `/#${hash}`;
@@ -24,10 +38,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="sticky top-0 z-20 border-b border-zinc-800/80 bg-paper/75 backdrop-blur-md">
           <nav className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5">
             <Link href="/" className="flex items-center gap-2 font-display text-lg font-bold">
-              <svg aria-hidden="true" viewBox="0 0 32 32" className="size-7">
-                <path d="M5 15v7l11 7 11-7v-7" fill="none" strokeWidth="2.5" className="stroke-cobalt" />
-                <path d="M16 3l6 9v9l-6-4-6 4v-9z" className="fill-beacon" />
-              </svg>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/buildersbay_icon.png" alt="BuildersBay" width={28} height={28} className="w-7 h-7 rounded-md" />
               {siteConfig.name}
             </Link>
             <div className="ml-auto hidden gap-4 text-sm text-muted sm:flex">
@@ -43,7 +55,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="mt-10 border-t border-line">
           <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-8 text-sm text-muted sm:grid-cols-3">
             <div>
-              <p className="font-display font-bold text-ink">{siteConfig.name}</p>
+              <p className="flex items-center gap-2 font-display font-bold text-ink">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/buildersbay_icon.png" alt="BuildersBay" width={28} height={28} className="w-7 h-7 rounded-md" />
+                {siteConfig.name}
+              </p>
               <p className="mt-2">{siteConfig.tagline}</p>
               <p className="mt-2 text-xs">{siteConfig.domain}</p>
               <p className="mt-2 text-xs">

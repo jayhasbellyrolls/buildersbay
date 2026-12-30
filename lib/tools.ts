@@ -2,7 +2,7 @@ import toolsData from "@/data/tools.json";
 
 export const categories = ["AI Tools", "Productivity", "Developer Tools", "Marketing", "Finance", "Design"] as const;
 export const pricingModels = ["One-Time", "Free", "Freemium", "Paid"] as const;
-export const platforms = ["Web", "AI", "Chrome Extension", "API / MCP"] as const;
+export const platforms = ["Web", "Mac", "AI", "Chrome Extension", "API / MCP"] as const;
 
 export type Category = (typeof categories)[number];
 export type PricingModel = (typeof pricingModels)[number];
@@ -50,7 +50,7 @@ export const byPlacement = (a: Tool, b: Tool) => tierRank(a) - tierRank(b) || b.
 const pricingCodes: Record<string, PricingModel> = { O: "One-Time", F: "Free", M: "Freemium", P: "Paid" };
 const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-// Catalog rows: [name, domain, tagline, pricing code, alternatives, platform flags ("I" = API, "E" = extension)]
+// Catalog rows: [name, domain, tagline, pricing code, alternatives, platform flags ("I" = API, "E" = extension, "X" = macOS app, not web)]
 const indexed: Tool[] = Object.entries(toolsData.groups).flatMap(([category, rows]) =>
   (rows as string[][]).map(([name, domain, tagline, price, alternatives, flags = ""]) => {
     const slug = slugify(name);
@@ -68,7 +68,7 @@ const indexed: Tool[] = Object.entries(toolsData.groups).flatMap(([category, row
       description: `${tagline}.`,
       url: `https://${domain}`,
       category: category as Category,
-      platforms: ["Web", ...extra],
+      platforms: [flags.includes("X") ? "Mac" : "Web", ...extra],
       pricingModel: pricingCodes[price],
       alternativesTo: alternatives ? alternatives.split(",") : [],
       tier,
@@ -91,7 +91,7 @@ export const popularAlternatives = [...alternativeCounts]
   .slice(0, 8)
   .map(([name]) => name);
 
-export const maxAlternatives = 5;
+export const maxAlternatives = 10;
 
 /** The only values accepted in alternativesTo. Commas are the transport separator, so names with one are left out. */
 export const alternativeOptions = [

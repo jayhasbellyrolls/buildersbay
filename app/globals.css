@@ -23,7 +23,11 @@ body {
 }
 
 .ticker-track { animation: ticker 60s linear infinite; }
-.ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+/* Hover only where there is a real pointer: touch screens keep :hover stuck after a tap. */
+@media (hover: hover) {
+  .ticker:hover .ticker-track { animation-play-state: paused; }
+}
+.ticker:has(:focus-visible) .ticker-track, .ticker[data-paused] .ticker-track { animation-play-state: paused; }
 @keyframes ticker { to { transform: translateX(-50%); } }
 
 .vote-pop { animation: pop 350ms cubic-bezier(0.34, 1.56, 0.64, 1); }

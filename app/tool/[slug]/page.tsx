@@ -38,6 +38,7 @@ export default async function ToolPage({ params }: PageProps<"/tool/[slug]">) {
     url: tool.url,
     applicationCategory: tool.category,
     ...(tool.platforms.includes("Web") && { operatingSystem: "Web" }),
+    ...(tool.platforms.includes("Mac") && { operatingSystem: "macOS" }),
     ...(tool.pricingModel === "Free" && { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }),
   };
 

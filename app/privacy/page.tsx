@@ -29,7 +29,7 @@ export default function PrivacyPage() {
 
       <h2 className={heading}>IP addresses and browser storage</h2>
       <p className="mt-2">
-        We briefly keep IP addresses in memory to limit abuse of our forms. Your upvotes are saved in your own browser.
+        We briefly keep IP addresses in memory to limit abuse of our forms. Your upvotes are saved in your own browser, and so is an unfinished submission form (in that tab only).
       </p>
 
       <h2 className={heading}>Your choices</h2>

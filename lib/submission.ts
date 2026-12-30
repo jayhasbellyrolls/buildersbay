@@ -72,11 +72,20 @@ export function validateSubmission(input: unknown, { catalogChecks = true } = {}
   const text = (key: string) => (typeof data[key] === "string" ? cleanText(data[key] as string) : "");
   const fail = (error: string): Validated => ({ ok: false, error });
 
-  const limits = { name: 60, url: 500, tagline: 100, description: 1000, alternativesTo: 400, platforms: 100, suggestion: 80, founderEmail: 254 };
-  const optional = ["alternativesTo", "platforms", "suggestion"];
-  for (const [key, max] of Object.entries(limits)) {
-    if (text(key).length > max) return fail(`${key} must be ${max} characters or fewer.`);
-    if (!optional.includes(key) && !text(key)) return fail(`${key} is required.`);
+  // [field, max length, label used in errors, message when a required field is empty]
+  const limits: [string, number, string, string?][] = [
+    ["name", 60, "tool name", "Add your tool’s name."],
+    ["url", 500, "website URL", "Add your website URL."],
+    ["tagline", 100, "tagline", "Add a short tagline."],
+    ["description", 1000, "description", "Add a description of your tool."],
+    ["alternativesTo", 500, "list of alternatives"],
+    ["platforms", 100, "list of platforms"],
+    ["suggestion", 80, "suggested alternative"],
+    ["founderEmail", 254, "email address", "Add your email address so we can reach you."],
+  ];
+  for (const [key, max, label, missing] of limits) {
+    if (text(key).length > max) return fail(`Keep the ${label} to ${max} characters or fewer.`);
+    if (missing && !text(key)) return fail(missing);
   }
 
   let url: URL;

@@ -8,8 +8,8 @@
 ["LM Studio","lmstudio.ai","Discover and run local language models","F","ChatGPT"],
 ["Msty","msty.ai","One app for local and online AI models","M","ChatGPT"],
 ["AnythingLLM","anythingllm.com","Chat with your documents privately","M","ChatGPT"],
-["MacWhisper","goodsnooze.gumroad.com/l/macwhisper","On-device audio transcription for Mac","M","Otter.ai"],
-["Superwhisper","superwhisper.com","Voice to text in any Mac app","M","Dragon"],
+["MacWhisper","goodsnooze.gumroad.com/l/macwhisper","On-device audio transcription for Mac","M","Otter.ai","X"],
+["Superwhisper","superwhisper.com","Voice to text in any Mac app","M","Dragon","X"],
 ["Chatbase","chatbase.co","Build a support agent from your content","M","Intercom"],
 ["SiteGPT","sitegpt.ai","A chatbot trained on your website","P","Intercom"],
 ["Photo AI","photoai.com","Generate photos of yourself with AI","P",""],
@@ -57,7 +57,7 @@
 ["Plane","plane.so","Open source project tracking","M","Linear,Jira"],
 ["Uptime Kuma","uptime.kuma.pet","Self-hosted uptime monitoring","F","UptimeRobot"],
 ["Better Stack","betterstack.com","Uptime, logs and incident alerts","M","Datadog"],
-["DevUtils","devutils.com","Offline developer utilities for Mac","O",""]
+["DevUtils","devutils.com","Offline developer utilities for Mac","O","","X"]
 ],
 "Marketing": [
 ["Plausible Analytics","plausible.io","Simple, privacy-friendly web analytics","P","Google Analytics"],
@@ -101,10 +101,10 @@
 ["tldraw","tldraw.com","A quick collaborative canvas","F","Miro"],
 ["Penpot","penpot.app","Open source design and prototyping","M","Figma"],
 ["Photopea","photopea.com","Photo editor in your browser","M","Photoshop"],
-["Screen Studio","screen.studio","Polished screen recordings on Mac","P","Loom"],
+["Screen Studio","screen.studio","Polished screen recordings on Mac","P","Loom","X"],
 ["Tella","tella.com","Record and edit product videos","P","Loom"],
-["CleanShot X","cleanshot.com","Screenshots and recording for Mac","O","Snagit"],
-["Shottr","shottr.cc","Small, fast Mac screenshot tool","M","CleanShot X"],
+["CleanShot X","cleanshot.com","Screenshots and recording for Mac","O","Snagit","X"],
+["Shottr","shottr.cc","Small, fast Mac screenshot tool","M","CleanShot X","X"],
 ["Xnapper","xnapper.com","Make screenshots look presentable","O",""],
 ["Shots.so","shots.so","Mockups for screenshots","M",""],
 ["Coolors","coolors.co","Fast colour palette generator","M",""],

@@ -36,6 +36,8 @@ export async function POST(request: Request) {
       success_url: `${siteUrl}/submit/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl}/submit?${new URLSearchParams({
         canceled: "1",
+        // Keeps the chosen tier even if the browser blocked the saved draft.
+        tier: tier.id,
         ...(submission.claim && { claim: "1", url: submission.url, name: submission.name }),
       })}`,
     });

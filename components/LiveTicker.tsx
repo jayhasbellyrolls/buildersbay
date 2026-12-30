@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TapToPause from "@/components/TapToPause";
 import { recentlyIndexed } from "@/lib/tools";
 
 export default function LiveTicker() {
@@ -8,12 +9,12 @@ export default function LiveTicker() {
         <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-400" />
         Queue Open<span className="hidden sm:inline">· Fast-Track Available</span>
       </p>
-      <div className="ticker min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+      <TapToPause className="ticker min-w-0 flex-1 overflow-hidden whitespace-nowrap">
         <div className="ticker-track flex w-max">
           {/* Two copies make the loop seamless; the second is hidden from screen readers. */}
           {[false, true].map((copy) => (
             <ul key={String(copy)} aria-hidden={copy || undefined} className="flex items-center gap-4 pr-4">
-              <li className="text-zinc-400">Recently indexed:</li>
+              <li className="text-zinc-400">Featured in directory:</li>
               {recentlyIndexed.map((tool) => (
                 <li key={tool.id}>
                   <Link href={`/tool/${tool.slug}`} tabIndex={copy ? -1 : undefined} className="hover:text-ink">
@@ -24,7 +25,7 @@ export default function LiveTicker() {
             </ul>
           ))}
         </div>
-      </div>
+      </TapToPause>
     </div>
   );
 }

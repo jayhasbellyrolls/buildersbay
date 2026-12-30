@@ -138,7 +138,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
           </form>
           <SubmitButton className="mt-4 px-5 py-2.5 text-sm" />
           <p className="mt-4 text-xs text-muted">
-            Structured for discovery across <span className="font-semibold text-zinc-300">ChatGPT · Claude · Perplexity · Google</span>
+            Structured with JSON-LD schema for search engines &amp; AI assistants
           </p>
         </section>
 

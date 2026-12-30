@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import ClearDraft from "@/components/ClearDraft";
 import { getStripe } from "@/lib/stripe";
 import { siteConfig } from "@/siteConfig";
 
@@ -30,6 +31,7 @@ async function Status({ searchParams }: { searchParams: PageProps<"/submit/succe
 
   return (
     <div className={`rounded-2xl border bg-card p-8 ${paid ? "border-cobalt" : "border-line"}`}>
+      {paid && <ClearDraft />}
       <h1 className="font-display text-3xl font-bold tracking-tight">
         {paid ? "Payment received" : "We couldn’t confirm your payment yet"}
       </h1>
