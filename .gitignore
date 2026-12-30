@@ -43,4 +43,6 @@ next-env.d.ts
 
 # scraper output
 scripts/leads.csv
+scripts/leads.csv.tmp
+scripts/new_listings.json
 scripts/scraped_tools.json
