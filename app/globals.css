@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #09090b;
+  --color-card: #111113;
+  --color-ink: #fafafa;
+  --color-muted: #a1a1aa;
+  --color-line: #27272a;
+  --color-cobalt: #818cf8;
+  --color-cobalt-dark: #a5b4fc;
+  --color-beacon: #fbbf24;
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.ticker-track { animation: ticker 60s linear infinite; }
+.ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+@keyframes ticker { to { transform: translateX(-50%); } }
+
+.vote-pop { animation: pop 350ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes pop { 40% { transform: scale(1.2); } }
+.vote-count { display: inline-block; animation: count-in 200ms ease-out; }
+@keyframes count-in { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker { overflow-x: auto; }
+  .ticker-track, .vote-pop, .vote-count { animation: none; }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-cobalt);
+  outline-offset: 2px;
+}
