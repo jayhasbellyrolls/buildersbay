@@ -59,7 +59,7 @@ export default function ToolCard({ tool, upvoted, onUpvote, featured = false, ra
     return (
       <article className="relative flex h-full flex-col gap-2 rounded-xl border border-beacon/40 bg-zinc-900/70 p-3 shadow-[0_0_24px_-10px] shadow-beacon/40 transition-all duration-200 hover:-translate-y-0.5 hover:border-beacon/70">
         <div className="flex items-center gap-2.5">
-          <ToolLogo name={tool.name} url={tool.url} />
+          <ToolLogo name={tool.name} url={tool.url} logoUrl={tool.logoUrl} />
           <div className="min-w-0">
             {title}
             <p className="text-xs font-semibold text-beacon">★ {badge}</p>
@@ -77,7 +77,7 @@ export default function ToolCard({ tool, upvoted, onUpvote, featured = false, ra
   return (
     <article className="relative flex items-center gap-3 rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-500/50">
       <span className="hidden w-6 shrink-0 text-right text-xs tabular-nums text-muted sm:block">{rank}</span>
-      <ToolLogo name={tool.name} url={tool.url} />
+      <ToolLogo name={tool.name} url={tool.url} logoUrl={tool.logoUrl} />
       <div className="min-w-0 flex-1">
         {title}
         <p className="truncate text-sm text-muted">{tool.tagline}</p>

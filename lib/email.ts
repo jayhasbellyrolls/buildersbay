@@ -1,8 +1,8 @@
 import { launchTiers } from "@/lib/launchTiers";
-import { cleanText, isFlagged, toToolsJson, type Submission } from "@/lib/submission";
-import { findListing } from "@/lib/tools";
+import { cleanText, isFlagged, type Submission } from "@/lib/submission";
+import { siteConfig } from "@/siteConfig";
 
-const tags = { standard: "[FREE QUEUE — 4-6 WEEKS]", "fast-track": "[PAID — SKIP QUEUE]", pinned: "[PAID — PINNED]" };
+const tags = { standard: "[FREE QUEUE — 4-8 WEEKS]", "fast-track": "[PAID — SKIP QUEUE]", pinned: "[PAID — PINNED]" };
 const upgradeTags = { "fast-track": "[PAID UPGRADE — SKIP QUEUE]", pinned: "[PAID UPGRADE — PINNED]" };
 
 type Payment = { sessionId: string; paidAt: Date };
@@ -21,18 +21,9 @@ export function submissionEmail(s: Submission, payment?: Payment): Email {
     const ends = new Date(payment.paidAt.getTime() + 30 * 24 * 60 * 60 * 1000);
     lines.push(`Pin runs until ${ends.toISOString().slice(0, 10)} (30 days from payment). Publish today.`);
   }
-  if (s.suggestion) lines.push(`Suggested alternative (review, not in the JSON): ${s.suggestion}`);
-  if (s.claim) {
-    const existing = findListing(s.url, s.name);
-    lines.push(
-      existing
-        ? `CLAIM / BOOST of "${existing.slug}": remove its old entry (groups row or listings object), then add the one below. Do not keep both.`
-        : "CLAIM / BOOST: no matching listing found now. Check data/tools.json before adding.",
-      "Ownership is unverified: check that the founder email belongs to this product.",
-    );
-  }
-  // Built from the payment time, so a webhook retry produces the exact same email.
-  lines.push("", "Paste into data/tools.json (check platforms first):", "", toToolsJson(s, payment?.paidAt));
+  if (s.suggestion) lines.push(`Suggested alternative (review): ${s.suggestion}`);
+  if (s.claim) lines.push("CLAIM / BOOST: ownership is unverified. Check that the founder email belongs to this product.");
+  lines.push("", `Review it: https://${siteConfig.domain}/admin`);
 
   const tag = s.isUpgrade && s.tier !== "standard" ? upgradeTags[s.tier] : tags[s.tier];
   return {

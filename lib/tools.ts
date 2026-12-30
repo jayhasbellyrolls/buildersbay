@@ -1,4 +1,5 @@
 import toolsData from "@/data/tools.json";
+import type { SubmissionRow } from "@/lib/supabase";
 
 export const categories = ["AI Tools", "Productivity", "Developer Tools", "Marketing", "Finance", "Design"] as const;
 export const pricingModels = ["One-Time", "Free", "Freemium", "Paid"] as const;
@@ -27,6 +28,8 @@ export interface Tool {
   editorial?: boolean;
   /** ISO timestamp. After this, a pinned listing is shown as standard. */
   pinnedUntil?: string;
+  logoUrl?: string;
+  screenshotUrl?: string;
 }
 
 /** Downgrades listings whose pin has run out. */
@@ -48,7 +51,26 @@ export function tierRank(tool: Tool): number {
 export const byPlacement = (a: Tool, b: Tool) => tierRank(a) - tierRank(b) || b.upvotes - a.upvotes;
 
 const pricingCodes: Record<string, PricingModel> = { O: "One-Time", F: "Free", M: "Freemium", P: "Paid" };
-const slugify = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const slugify = (name: string) =>
+  name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/**
+ * Listings grouped by the product they replace, keyed by its slug ("Google Analytics" → "google-analytics").
+ * Spellings that slugify the same share a group, named after the first one seen.
+ */
+export function alternativeGroups(list: Tool[]): Map<string, { name: string; tools: Tool[] }> {
+  const groups = new Map<string, { name: string; tools: Tool[] }>();
+  for (const tool of list) {
+    for (const name of tool.alternativesTo) {
+      const slug = slugify(name);
+      if (!slug) continue;
+      const group = groups.get(slug) ?? { name: name.trim(), tools: [] };
+      if (!group.tools.includes(tool)) group.tools.push(tool);
+      groups.set(slug, group);
+    }
+  }
+  return groups;
+}
 
 // Catalog rows: [name, domain, tagline, pricing code, alternatives, platform flags ("I" = API, "E" = extension, "X" = macOS app, not web)]
 const indexed: Tool[] = Object.entries(toolsData.groups).flatMap(([category, rows]) =>
@@ -113,14 +135,14 @@ function siteKey(url: string): string {
 }
 
 /** The existing listing for a website, if any. URL, then name, break ties between listings on one domain. */
-export function findListing(url: string, name: string): Tool | undefined {
+export function findListing(url: string, name: string, catalog: Tool[] = tools): Tool | undefined {
   let key: string;
   try {
     key = siteKey(url);
   } catch {
     return undefined;
   }
-  const matches = tools.filter((t) => siteKey(t.url) === key);
+  const matches = catalog.filter((t) => siteKey(t.url) === key);
   const trim = (value: string) => value.replace(/\/$/, "");
   return (
     matches.find((t) => trim(t.url) === trim(url)) ??
@@ -131,6 +153,62 @@ export function findListing(url: string, name: string): Tool | undefined {
 
 /** Newest submissions first, then a spread across the catalog. */
 export const recentlyIndexed: Tool[] = [...[...listings].reverse(), ...indexed.filter((_, i) => i % 8 === 0)].slice(0, 14);
+
+/** A list column may come back as an array, or as text holding JSON or comma-separated values. */
+function toList(value: unknown): string[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  if (value.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // not JSON, so read it as comma-separated
+    }
+  }
+  return value.split(",").map((v) => v.trim()).filter(Boolean);
+}
+
+/**
+ * The static catalog plus published submissions (oldest first). A claim replaces the listing it matches,
+ * keeping that listing's slug so its profile URL doesn't change.
+ */
+export function mergeSubmissions(base: Tool[], rows: SubmissionRow[]): Tool[] {
+  const merged = [...base];
+  for (const row of rows) {
+    let index = -1;
+    if (row.is_claim) {
+      const match = merged.find((t) => t.slug === row.slug) ?? findListing(row.url, row.name, merged);
+      if (match) index = merged.indexOf(match);
+    }
+    const old = merged[index];
+    const free = row.tier === "standard";
+    const slug = old?.slug ?? row.slug;
+    const tool: Tool = {
+      id: slug,
+      slug,
+      name: row.name,
+      tagline: row.tagline,
+      description: row.description,
+      url: row.url,
+      category: row.category as Category,
+      platforms: (row.platforms ? toList(row.platforms) : ["Web"]) as Platform[],
+      pricingModel: row.pricing_model as PricingModel,
+      alternativesTo: toList(row.alternatives_to),
+      // A free claim must not downgrade the listing.
+      tier: free && old ? old.tier : row.tier,
+      upvotes: Math.max(row.upvotes ?? 0, old?.upvotes ?? 0),
+      dofollow: !free || (old?.dofollow ?? false),
+      editorial: free ? old?.editorial : false,
+      pinnedUntil: row.pinned_until ?? (free ? old?.pinnedUntil : undefined),
+      logoUrl: row.logo_url || old?.logoUrl,
+      screenshotUrl: row.screenshot_url || old?.screenshotUrl,
+    };
+    if (old) merged[index] = tool;
+    else if (!merged.some((t) => t.slug === slug)) merged.push(tool);
+  }
+  return merged;
+}
 
 export function linkRel(tool: Tool): string {
   return tool.editorial || tool.tier === "standard" ? "nofollow noopener" : "sponsored noopener";

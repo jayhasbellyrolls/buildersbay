@@ -26,6 +26,8 @@ export interface Submission {
   suggestion: string;
   claim?: boolean;
   founderEmail: string;
+  logoUrl: string;
+  screenshotUrl: string;
   tier: LaunchTierId;
   /** Set when a founder already in the free queue pays to upgrade. */
   isUpgrade?: boolean;
@@ -67,7 +69,10 @@ const list = (value: string) => value.split(",").map((v) => v.trim()).filter(Boo
  * catalogChecks depend on the current tools.json. They are off for paid orders being read back from Stripe,
  * which passed them at checkout and must not fail because the catalog changed since.
  */
-export function validateSubmission(input: unknown, { catalogChecks = true } = {}): Validated {
+export function validateSubmission(
+  input: unknown,
+  { catalogChecks = true, catalog = tools }: { catalogChecks?: boolean; catalog?: Tool[] } = {},
+): Validated {
   const data = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const text = (key: string) => (typeof data[key] === "string" ? cleanText(data[key] as string) : "");
   const fail = (error: string): Validated => ({ ok: false, error });
@@ -116,11 +121,20 @@ export function validateSubmission(input: unknown, { catalogChecks = true } = {}
     alternatives = [...new Set(canonical as string[])];
     if (alternatives.length > maxAlternatives) return fail(`Choose up to ${maxAlternatives} alternatives.`);
 
-    const existing = findListing(url.href, text("name"));
+    const existing = findListing(url.href, text("name"), catalog);
     if (claim && !existing) return fail("To claim a listing, keep its website address. Email us if it has moved.");
     if (!claim && existing) {
       return fail(`${existing.name} is already listed with this website. Claim or boost it at /tool/${existing.slug}`);
     }
+  }
+  // Optional images. Only https links that fit in Stripe metadata are accepted.
+  const images = { logoUrl: "", screenshotUrl: "" };
+  for (const [key, label] of [["logoUrl", "logo"], ["screenshotUrl", "screenshot"]] as const) {
+    const value = text(key);
+    if (!value) continue;
+    const parsed = URL.canParse(value) ? new URL(value) : null;
+    if (parsed?.protocol === "https:" && parsed.href.length <= 500) images[key] = parsed.href;
+    else if (catalogChecks) return fail(`Use an https link of up to 500 characters for the ${label}, or leave it empty.`);
   }
   const chosen = list(text("platforms"));
   const validPlatforms = platforms.filter((p) => chosen.includes(p));
@@ -139,6 +153,7 @@ export function validateSubmission(input: unknown, { catalogChecks = true } = {}
       suggestion: text("suggestion"),
       ...(claim && { claim }),
       founderEmail: text("founderEmail"),
+      ...images,
       tier,
       ...((data.isUpgrade === true || data.isUpgrade === "true") && { isUpgrade: true }),
     },
@@ -169,34 +184,3 @@ export function fromMetadata(metadata: Record<string, string> | null): Validated
   );
 }
 
-/** A ready-to-paste entry for data/tools.json. A pin runs 30 days from `from`. */
-export function toToolsJson(s: Submission, from = new Date()): string {
-  const base =
-    s.name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
-    new URL(s.url).hostname.replace(/\./g, "-");
-  // A claim replaces the existing entry, so it keeps that entry's slug and votes.
-  const existing = s.claim ? findListing(s.url, s.name) : undefined;
-  let slug = existing?.slug ?? base;
-  for (let n = 2; !existing && tools.some((t) => t.slug === slug); n++) slug = `${base}-${n}`;
-  // A free claim must not downgrade the listing.
-  const tier = existing && s.tier === "standard" ? existing.tier : s.tier;
-
-  const tool: Tool = {
-    id: slug,
-    slug,
-    name: s.name,
-    tagline: s.tagline,
-    description: s.description,
-    url: s.url,
-    category: s.category,
-    platforms: list(s.platforms) as Tool["platforms"],
-    pricingModel: s.pricingModel,
-    alternativesTo: list(s.alternativesTo),
-    tier,
-    upvotes: existing?.upvotes ?? 1,
-    dofollow: s.tier !== "standard" || (existing?.dofollow ?? false),
-    ...(s.tier === "standard" && existing?.editorial && { editorial: true }),
-    ...(s.tier === "pinned" && { pinnedUntil: new Date(from.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString() }),
-  };
-  return JSON.stringify(tool, null, 2);
-}

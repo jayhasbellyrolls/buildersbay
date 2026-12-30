@@ -19,7 +19,7 @@ export default function SponsorRail({ tools }: { tools: Tool[] }) {
           {sponsors.map((tool) => (
             <li key={tool.id}>
               <Link href={`/tool/${tool.slug}`} className="flex h-full items-center gap-2.5 rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-2.5 hover:border-zinc-700">
-                <ToolLogo name={tool.name} url={tool.url} size={36} />
+                <ToolLogo name={tool.name} url={tool.url} logoUrl={tool.logoUrl} size={36} />
                 <span className="min-w-0">
                   <span className="block text-xs font-bold uppercase tracking-wider text-beacon">
                     {tool.editorial ? "Staff pick" : "Sponsored"}
@@ -45,7 +45,7 @@ export default function SponsorRail({ tools }: { tools: Tool[] }) {
             <li key={tool.id}>
               <Link href={`/tool/${tool.slug}`} className="flex items-center gap-2 rounded-md py-0.5 text-sm hover:text-cobalt-dark">
                 <span className="w-4 text-xs tabular-nums text-muted">{index + 1}</span>
-                <ToolLogo name={tool.name} url={tool.url} size={28} />
+                <ToolLogo name={tool.name} url={tool.url} logoUrl={tool.logoUrl} size={28} />
                 <span className="min-w-0 flex-1 truncate">{tool.name}</span>
                 <span className="text-xs tabular-nums text-muted">▲ {tool.upvotes}</span>
               </Link>

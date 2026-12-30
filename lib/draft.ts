@@ -16,6 +16,8 @@ export interface Draft {
     pricingModel: string;
     suggestion: string;
     founderEmail: string;
+    logoUrl: string;
+    screenshotUrl: string;
   };
   alternatives: string[];
   platforms: Platform[];

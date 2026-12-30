@@ -21,6 +21,16 @@ const friendly = (e: unknown, fallback: string) => (e instanceof Error && e.name
 
 type Result = { heading: string; body: string };
 
+// Small preview of an image link. Only full https links are loaded, so a half-typed one is ignored.
+function Thumbnail({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!/^https:\/\//i.test(src) || !URL.canParse(src)) return null;
+  if (failed) return <span className="mt-2 block font-normal text-muted">Couldn’t load that image. Check the link or clear it.</span>;
+  return (
+    <Image src={src} alt={alt} width={160} height={90} unoptimized onError={() => setFailed(true)} className={`mt-2 rounded-lg border border-line bg-paper ${className}`} />
+  );
+}
+
 export default function SubmitForm({
   initialUrl,
   initialName,
@@ -54,6 +64,8 @@ export default function SubmitForm({
       pricingModel: initial.pricingModel ?? (pricingModels[0] as string),
       suggestion: "",
       founderEmail: "",
+      logoUrl: "",
+      screenshotUrl: "",
     },
     alternatives: initial.alternativesTo?.slice(0, maxAlternatives) ?? [],
     platforms: initial.platforms ?? (["Web"] as Platform[]),
@@ -157,7 +169,14 @@ export default function SubmitForm({
     try {
       const res = await fetch(`/api/fetch-meta?url=${encodeURIComponent(form.url)}`);
       // A server error page isn't JSON, so read it as empty and use the fallback message.
-      const data = (await res.json().catch(() => ({}))) as { title?: string; description?: string; favicon?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        title?: string;
+        description?: string;
+        favicon?: string;
+        logoUrl?: string;
+        screenshotUrl?: string;
+        error?: string;
+      };
       if (!res.ok) throw new Error(data.error);
       // Titles usually read "Name | Slogan" in either order; the shortest part is normally the name.
       const parts = (data.title ?? "").split(/\s+[|–—·-]\s+|:\s+/).filter(Boolean);
@@ -170,6 +189,8 @@ export default function SubmitForm({
         name: name || f.name,
         tagline: tagline || f.tagline,
         description: f.description || description,
+        logoUrl: data.logoUrl || f.logoUrl,
+        screenshotUrl: data.screenshotUrl || f.screenshotUrl,
       }));
       setFavicon(data.favicon ?? "");
       setNotice(name || tagline ? "Filled in what we found. Check it before you submit." : "No details found on that page.");
@@ -304,6 +325,16 @@ export default function SubmitForm({
       <label className="block">Tool Name<input {...bind("name")} required maxLength={60} /></label>
       <label className="block">Tagline<input {...bind("tagline")} required maxLength={100} /></label>
       <label className="block">Description<textarea {...bind("description")} required rows={4} maxLength={1000} /></label>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label className="block">Logo URL (optional)<input {...bind("logoUrl")} inputMode="url" maxLength={500} placeholder="https://…" /></label>
+          <Thumbnail key={form.logoUrl} src={form.logoUrl} alt="Logo preview" className="size-12 object-contain" />
+        </div>
+        <div>
+          <label className="block">Screenshot URL (optional)<input {...bind("screenshotUrl")} inputMode="url" maxLength={500} placeholder="https://…" /></label>
+          <Thumbnail key={form.screenshotUrl} src={form.screenshotUrl} alt="Screenshot preview" className="h-[90px] w-40 object-cover" />
+        </div>
+      </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <label>Category<select {...bind("category")}>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
         <label>Pricing Model<select {...bind("pricingModel")}>{pricingModels.map((p) => <option key={p}>{p}</option>)}</select></label>

@@ -129,10 +129,17 @@ export async function GET(request: Request) {
     } catch {
       // keep the default
     }
+    // Only https links pass submission validation. An empty value must not resolve to the page itself.
+    const httpsUrl = (value: string) => {
+      const resolved = value && URL.canParse(value, url) ? new URL(value, url) : null;
+      return resolved?.protocol === "https:" && resolved.href.length <= 500 ? resolved.href : "";
+    };
     return Response.json({
       title: clean(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]),
       description: meta("description") || meta("og:description"),
       favicon,
+      logoUrl: httpsUrl(favicon),
+      screenshotUrl: httpsUrl(meta("og:image")),
     });
   } catch {
     return Response.json(

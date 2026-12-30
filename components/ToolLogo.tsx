@@ -11,33 +11,41 @@ function hostname(url: string): string {
   }
 }
 
-export default function ToolLogo({ name, url, size = 44 }: { name: string; url: string; size?: number }) {
+/** The listing's own logo, then Google's favicon for its domain, then its initial. */
+export default function ToolLogo({ name, url, logoUrl, size = 44 }: { name: string; url: string; logoUrl?: string; size?: number }) {
   const domain = hostname(url);
-  const [failed, setFailed] = useState("");
-  const monogram = !domain || /(^|\.)example\.com$/.test(domain) || failed === domain;
+  const favicon =
+    domain && !/(^|\.)example\.com$/.test(domain)
+      ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`
+      : "";
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = [logoUrl, favicon].find((s) => s && !failed.includes(s));
+  const fail = (broken: string) => setFailed((all) => (all.includes(broken) ? all : [...all, broken]));
 
   return (
     <span
       aria-hidden="true"
       style={{ width: size, height: size }}
-      className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-zinc-700/60 font-display font-bold ${monogram ? "bg-linear-to-br from-indigo-500 to-violet-900" : "bg-zinc-800/80 p-1.5"}`}
+      className={`grid shrink-0 place-items-center overflow-hidden rounded-xl border border-zinc-700/60 font-display font-bold ${src ? "bg-zinc-800/80 p-1.5" : "bg-linear-to-br from-indigo-500 to-violet-900"}`}
     >
-      {monogram ? (
-        name.charAt(0).toUpperCase()
-      ) : (
+      {src ? (
         <Image
-          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
+          key={src}
+          src={src}
           alt=""
           width={size - 14}
           height={size - 14}
           unoptimized
-          className="rounded-md"
-          onError={() => setFailed(domain)}
+          referrerPolicy="no-referrer"
+          className="size-full rounded-md object-contain"
+          onError={() => fail(src)}
           // Google answers unknown domains with a 16px globe that still loads.
           onLoad={(e) => {
-            if (e.currentTarget.naturalWidth <= 16) setFailed(domain);
+            if (src === favicon && e.currentTarget.naturalWidth <= 16) fail(src);
           }}
         />
+      ) : (
+        name.charAt(0).toUpperCase()
       )}
     </span>
   );
