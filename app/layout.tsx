@@ -4,6 +4,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/figtree";
 import "./globals.css";
 import LiveTicker from "@/components/LiveTicker";
+import ScrollLink from "@/components/ScrollLink";
 import SubmitButton from "@/components/SubmitButton";
 import { categories } from "@/lib/tools";
 import { siteConfig } from "@/siteConfig";
@@ -30,8 +31,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {siteConfig.name}
             </Link>
             <div className="ml-auto hidden gap-4 text-sm text-muted sm:flex">
-              <a href={hashLink("directory")} className="hover:text-ink">Browse</a>
-              <a href={hashLink("featured")} className="hover:text-ink">Featured</a>
+              <ScrollLink target="directory">Browse</ScrollLink>
+              <ScrollLink target="featured">Featured</ScrollLink>
               <Link href="/submit" className="hover:text-ink">Submit</Link>
             </div>
             <SubmitButton className="px-3 py-1.5 text-sm" />
@@ -45,6 +46,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <p className="font-display font-bold text-ink">{siteConfig.name}</p>
               <p className="mt-2">{siteConfig.tagline}</p>
               <p className="mt-2 text-xs">{siteConfig.domain}</p>
+              <p className="mt-2 text-xs">
+                <a href={`mailto:${siteConfig.supportEmail}`} className="hover:text-ink">{siteConfig.supportEmail}</a>
+              </p>
+              <p className="mt-2 flex gap-4 text-xs">
+                <Link href="/terms" className="hover:text-ink">Terms</Link>
+                <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+              </p>
             </div>
             <nav aria-label="Footer">
               <p className="font-semibold text-ink">Quick links</p>

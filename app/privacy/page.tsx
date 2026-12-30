@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import { siteConfig } from "@/siteConfig";
+
+export const metadata: Metadata = {
+  title: `Privacy | ${siteConfig.name}`,
+  alternates: { canonical: "/privacy" },
+};
+
+const heading = "mt-8 font-display text-lg font-bold text-ink";
+
+export default function PrivacyPage() {
+  return (
+    <main className="mx-auto max-w-2xl px-5 py-12 text-muted">
+      <h1 className="font-display text-4xl font-bold tracking-tight text-ink">Privacy</h1>
+      <p className="mt-3 text-sm">Last updated 30 December 2026</p>
+
+      <h2 className={heading}>What we collect</h2>
+      <p className="mt-2">
+        The listing details and email address you submit. We use them to review your submission, contact you about it and
+        publish your listing. Listing details are public once published. Your email address is not.
+      </p>
+
+      <h2 className={heading}>Who processes it</h2>
+      <p className="mt-2">
+        Stripe handles payments, so card details never reach our servers. Submission details are stored with your Stripe
+        checkout when you pay. Resend delivers submissions to our inbox. Our hosting provider processes requests to this site.
+        Tool logos load from Google’s favicon service, so Google receives your browser’s request for them.
+      </p>
+
+      <h2 className={heading}>IP addresses and browser storage</h2>
+      <p className="mt-2">
+        We briefly keep IP addresses in memory to limit abuse of our forms. Your upvotes are saved in your own browser.
+      </p>
+
+      <h2 className={heading}>Your choices</h2>
+      <p className="mt-2">
+        To see, correct or delete your information, or to remove a listing, email{" "}
+        <a href={`mailto:${siteConfig.supportEmail}`} className="text-cobalt hover:underline">{siteConfig.supportEmail}</a>.
+        Some payment records have to be kept by law.
+      </p>
+    </main>
+  );
+}

@@ -27,7 +27,7 @@ export default function Sidebar({ groups }: { groups: FilterGroup[] }) {
       <nav id="filters" aria-label="Filter tools" className={`${open ? "mt-3 block" : "hidden"} space-y-5 lg:mt-0 lg:block`}>
         {groups.map((group) => (
           <div key={group.label}>
-            <h2 className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted">{group.label}</h2>
+            <h2 className="px-2 text-xs font-bold uppercase tracking-wider text-zinc-300">{group.label}</h2>
             <ul className="mt-1.5 space-y-0.5">
               {group.options.map((option) => {
                 const active = group.value === option;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ToolLogo from "@/components/ToolLogo";
+import { getTools } from "@/lib/getTools";
 import { linkRel, tools } from "@/lib/tools";
 import { siteConfig } from "@/siteConfig";
 
@@ -25,7 +26,8 @@ export async function generateMetadata({ params }: PageProps<"/tool/[slug]">): P
 }
 
 export default async function ToolPage({ params }: PageProps<"/tool/[slug]">) {
-  const tool = findTool((await params).slug);
+  const { slug } = await params;
+  const tool = (await getTools()).find((t) => t.slug === slug);
   if (!tool) notFound();
 
   const jsonLd = {
@@ -69,7 +71,7 @@ export default async function ToolPage({ params }: PageProps<"/tool/[slug]">) {
         </a>
       </div>
       <aside className="mt-4 rounded-2xl border border-beacon/40 bg-card p-4">
-        <Link href={`/submit?url=${encodeURIComponent(tool.url)}&name=${encodeURIComponent(tool.name)}`} className="font-semibold hover:text-cobalt">
+        <Link href={`/submit?${new URLSearchParams({ url: tool.url, name: tool.name, category: tool.category, pricing: tool.pricingModel, claim: "1" })}`} className="font-semibold hover:text-cobalt">
           Is this your product? Claim or boost this listing →
         </Link>
       </aside>

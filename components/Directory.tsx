@@ -8,6 +8,7 @@ import SubmitButton from "@/components/SubmitButton";
 import ToolCard from "@/components/ToolCard";
 import { launchTiers } from "@/lib/launchTiers";
 import {
+  byPlacement,
   categories,
   platforms,
   popularAlternatives,
@@ -18,7 +19,6 @@ import {
 } from "@/lib/tools";
 import { useUpvotes } from "@/lib/useUpvotes";
 
-const tierRank: Record<Tool["tier"], number> = { pinned: 0, sponsored: 1, "fast-track": 2, standard: 3 };
 const pinnedPrice = launchTiers.find((tier) => tier.id === "pinned")!.price;
 
 const slug = (value: string) => value.toLowerCase().replaceAll(" ", "-");
@@ -45,7 +45,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
   const [alternative, setAlternative] = useState<string | null>(null);
   const [pricing, setPricing] = useState<PricingModel | null>(null);
 
-  const pinned = tools.filter((tool) => tool.tier === "pinned");
+  const pinned = tools.filter((tool) => tool.tier === "pinned").sort(byPlacement);
   const needle = query.trim().toLowerCase();
   const results = tools
     .filter(
@@ -56,7 +56,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
         (!pricing || tool.pricingModel === pricing) &&
         [tool.name, tool.tagline, tool.description, ...tool.alternativesTo].join("\n").toLowerCase().includes(needle),
     )
-    .sort((a, b) => tierRank[a.tier] - tierRank[b.tier] || b.upvotes - a.upvotes);
+    .sort(byPlacement);
 
   const filtered = Boolean(needle || category || platform || alternative || pricing);
   const reset = () => {
@@ -106,7 +106,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
         <section className="rounded-2xl border border-zinc-800/90 bg-linear-to-b from-indigo-500/10 to-transparent px-4 py-7 text-center">
           <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-300">
             <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-400" />
-            Accepting new launches for Q1 2027
+            Accepting new launches
           </p>
           <h1 className="text-balance font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
             Get Found by Builders, Search &amp; AI
@@ -145,7 +145,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
         <section id="featured" aria-labelledby="featured-heading" className="mt-5 scroll-mt-16">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="featured-heading" className="font-display text-lg font-bold">★ {pinned.every((t) => t.editorial) ? "Staff picks" : "Featured"}</h2>
-            <Link href="/submit" className="text-sm font-semibold text-beacon hover:underline">
+            <Link href="/submit?tier=pinned" className="text-sm font-semibold text-beacon hover:underline">
               Get featured here ({pinnedPrice}) →
             </Link>
           </div>

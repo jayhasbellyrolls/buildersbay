@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import SubmitForm from "@/components/SubmitForm";
+import { categories, findListing, pricingModels } from "@/lib/tools";
 import { siteConfig } from "@/siteConfig";
 
 export const metadata: Metadata = {
@@ -12,9 +13,31 @@ type Search = PageProps<"/submit">["searchParams"];
 
 async function Prefilled({ searchParams }: { searchParams: Search }) {
   const params = await searchParams;
-  const url = typeof params.url === "string" ? params.url : "";
-  const name = typeof params.name === "string" ? params.name : "";
-  return <SubmitForm key={`${url}|${name}`} initialUrl={url} initialName={name} />;
+  const param = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
+  const url = param("url");
+  const name = param("name");
+  const tier = params.tier === "pinned" || params.tier === "fast-track" ? params.tier : undefined;
+  const canceled = params.canceled === "1";
+  // A claim only counts if it points at a real listing, whose other fields are carried over too.
+  const claimed = params.claim === "1" ? findListing(url, name) : undefined;
+  return (
+    <SubmitForm
+      key={`${url}|${name}|${tier}|${canceled}|${claimed?.slug}`}
+      initialUrl={url}
+      initialName={name}
+      initialTier={tier}
+      canceled={canceled}
+      claimName={claimed?.name}
+      initial={{
+        tagline: claimed?.tagline,
+        description: claimed?.description,
+        category: categories.find((c) => c === param("category")) ?? claimed?.category,
+        pricingModel: pricingModels.find((p) => p === param("pricing")) ?? claimed?.pricingModel,
+        alternativesTo: claimed?.alternativesTo,
+        platforms: claimed?.platforms,
+      }}
+    />
+  );
 }
 
 export default function SubmitPage({ searchParams }: PageProps<"/submit">) {

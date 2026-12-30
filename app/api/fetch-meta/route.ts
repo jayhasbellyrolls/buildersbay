@@ -2,6 +2,7 @@ import { lookup } from "node:dns";
 import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import { rateLimit } from "@/lib/rateLimit";
 
 const MAX_BYTES = 1_000_000;
 
@@ -102,6 +103,9 @@ function attributes(tag: string) {
 }
 
 export async function GET(request: Request) {
+  const limited = rateLimit(request);
+  if (limited) return limited;
+
   const input = new URL(request.url).searchParams.get("url")?.trim();
   if (!input) return Response.json({ error: "Enter a website URL first." }, { status: 400 });
 

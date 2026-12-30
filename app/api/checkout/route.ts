@@ -1,9 +1,19 @@
 import { launchTiers } from "@/lib/launchTiers";
+import { rateLimit } from "@/lib/rateLimit";
 import { getStripe } from "@/lib/stripe";
 import { toMetadata, validateSubmission } from "@/lib/submission";
 
 export async function POST(request: Request) {
-  const result = validateSubmission(await request.json().catch(() => null));
+  const limited = rateLimit(request);
+  if (limited) return limited;
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  // Honeypot. An error rather than a fake success, so a real buyer whose browser filled it isn't left guessing.
+  if (body?.referral_code) {
+    return Response.json({ error: "We couldn’t start checkout. Reload the page and try again." }, { status: 400 });
+  }
+
+  const result = validateSubmission(body);
   if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
 
   const { submission } = result;
@@ -24,7 +34,10 @@ export async function POST(request: Request) {
       ],
       metadata: toMetadata(submission),
       success_url: `${siteUrl}/submit/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteUrl}/submit`,
+      cancel_url: `${siteUrl}/submit?${new URLSearchParams({
+        canceled: "1",
+        ...(submission.claim && { claim: "1", url: submission.url, name: submission.name }),
+      })}`,
     });
     return Response.json({ url: session.url });
   } catch (error) {

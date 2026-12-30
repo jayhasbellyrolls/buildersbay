@@ -11,7 +11,7 @@ interface Props {
   rank?: number;
 }
 
-const pill = "rounded-md border border-zinc-700/70 px-1.5 py-px text-[11px] text-muted";
+const pill = "rounded-md border border-zinc-600 px-1.5 py-px text-xs text-zinc-300";
 
 export default function ToolCard({ tool, upvoted, onUpvote, featured = false, rank }: Props) {
   const [popped, setPopped] = useState(false);
@@ -62,7 +62,7 @@ export default function ToolCard({ tool, upvoted, onUpvote, featured = false, ra
           <ToolLogo name={tool.name} url={tool.url} />
           <div className="min-w-0">
             {title}
-            <p className="text-[11px] font-semibold text-beacon">★ {badge}</p>
+            <p className="text-xs font-semibold text-beacon">★ {badge}</p>
           </div>
         </div>
         <p className="line-clamp-2 flex-1 text-sm text-muted">{tool.tagline}</p>
@@ -85,7 +85,7 @@ export default function ToolCard({ tool, upvoted, onUpvote, featured = false, ra
           <span className={pill}>{tool.category}</span>
           <span className={pill}>{tool.pricingModel}</span>
           {tool.alternativesTo.length > 0 && (
-            <span className="max-w-full truncate rounded-full bg-indigo-500/10 px-2 py-px text-[11px] text-cobalt-dark">
+            <span className="max-w-full truncate rounded-full bg-indigo-500/10 px-2 py-px text-xs text-cobalt-dark">
               Alternative to {tool.alternativesTo.join(", ")}
             </span>
           )}

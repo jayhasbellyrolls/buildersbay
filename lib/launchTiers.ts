@@ -11,7 +11,7 @@ export const launchTiers = [
     name: "Skip the Queue",
     price: "$19 one-time",
     amount: 1900,
-    blurb: "Reviewed & published within a few hours + permanent indexed page + AI/JSON-LD schema.",
+    blurb: "Reviewed & published within a few hours + permanent profile page & structured listing + AI/JSON-LD schema.",
   },
   {
     id: "pinned",
