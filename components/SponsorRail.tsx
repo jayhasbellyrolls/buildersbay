@@ -9,7 +9,9 @@ export default function SponsorRail({ tools }: { tools: Tool[] }) {
   // Paid pins get both placements and are never cut. Staff picks already in Featured are not repeated here.
   const paid = tools.filter(isPaidPin);
   const sponsors = [...paid, ...tools.filter((tool) => tool.tier === "sponsored")].slice(0, Math.max(4, paid.length));
-  const top = [...tools].filter((tool) => tool.upvotes > 0).sort((a, b) => b.upvotes - a.upvotes).slice(0, 6);
+  // Hall of Fame stays hidden until 5 tools reach 10 upvotes, and never lists one below that, so low counts aren't exposed.
+  const ranked = tools.filter((tool) => tool.upvotes >= 10).sort((a, b) => b.upvotes - a.upvotes);
+  const top = ranked.length >= 5 ? ranked.slice(0, 6) : [];
 
   return (
     <div className="space-y-5">

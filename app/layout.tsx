@@ -4,6 +4,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/figtree";
 import "./globals.css";
 import LiveTicker from "@/components/LiveTicker";
+import PostHogProvider from "@/components/PostHogProvider";
 import ScrollLink from "@/components/ScrollLink";
 import SubmitButton from "@/components/SubmitButton";
 import { categories } from "@/lib/tools";
@@ -51,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </nav>
         </header>
         <LiveTicker />
-        {children}
+        <PostHogProvider>{children}</PostHogProvider>
         <footer className="mt-10 border-t border-line">
           <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-8 text-sm text-muted sm:grid-cols-3">
             <div>

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import posthog, { type CaptureOptions, type Properties } from "posthog-js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import AlternativesPicker from "@/components/AlternativesPicker";
 import { clearDraft, readDraft, writeDraft } from "@/lib/draft";
@@ -20,6 +21,13 @@ function Spinner() {
 const friendly = (e: unknown, fallback: string) => (e instanceof Error && e.name === "Error" && e.message ? e.message : fallback);
 
 type Result = { heading: string; body: string };
+
+// Analytics must never break the form, so skip when PostHog is off and swallow its errors.
+function track(event: string, properties?: Properties, options?: CaptureOptions) {
+  try {
+    if (posthog.__loaded) posthog.capture(event, properties, options);
+  } catch {}
+}
 
 // Small preview of an image link. Only full https links are loaded, so a half-typed one is ignored.
 function Thumbnail({ src, alt, className }: { src: string; alt: string; className: string }) {
@@ -164,6 +172,7 @@ export default function SubmitForm({
   });
 
   async function fetchInfo() {
+    track("fetch_meta_clicked");
     setFetching(true);
     setNotice("");
     try {
@@ -247,11 +256,14 @@ export default function SubmitForm({
       if (!res.ok) throw new Error(data.error);
       if (!free) {
         if (!data.url) throw new Error();
+        // Sent immediately, because the page is about to unload.
+        track("checkout_started", { tier: chosen }, { send_instantly: true, transport: "sendBeacon" });
         window.location.assign(data.url);
         return; // Stay disabled while the browser leaves for Stripe.
       }
       // Never confirm, or clear the draft, unless our API said it received the submission.
       if (!data.ok) throw new Error();
+      track("free_submit_completed");
       submitted.current = true;
       clearDraft();
       setQueuedUrl(form.url);

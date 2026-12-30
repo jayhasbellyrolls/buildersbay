@@ -1,3 +1,4 @@
+import { notifyDiscordError } from "@/lib/discord";
 import { sendSubmissionEmail } from "@/lib/email";
 import { getTools } from "@/lib/getTools";
 import { rateLimit } from "@/lib/rateLimit";
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     saved = await saveSubmission(submission);
   } catch (error) {
     console.error("Free submission failed:", error);
+    await notifyDiscordError("Free submission failed", error);
     return Response.json({ error: "We couldn’t save your submission. Try again shortly." }, { status: 500 });
   }
 
@@ -33,6 +35,7 @@ export async function POST(request: Request) {
       await sendSubmissionEmail(submission);
     } catch (error) {
       console.error("Free submission saved, but the email failed:", error);
+      await notifyDiscordError("Free submission saved, but the email failed", error);
     }
   }
   return Response.json({ ok: true });

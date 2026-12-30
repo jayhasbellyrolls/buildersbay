@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
+import { notifyDiscordError } from "@/lib/discord";
 import { toolsTag } from "@/lib/getTools";
 import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase, type SubmissionRow } from "@/lib/supabase";
@@ -12,6 +13,12 @@ const PAGE = 1000; // Supabase returns at most this many rows per request by def
 
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/** A 500 that also alerts Discord. */
+async function serverError(message: string) {
+  await notifyDiscordError("Admin API", message);
+  return json({ error: message }, 500);
+}
 
 const sign = (value: string, secret: string) => createHmac("sha256", secret).update(value).digest("base64url");
 
@@ -51,7 +58,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   const secret = process.env.ADMIN_PASSWORD;
-  if (!secret) return json({ error: "ADMIN_PASSWORD is not set on the server." }, 500);
+  if (!secret) return serverError("ADMIN_PASSWORD is not set on the server.");
   if (typeof body.password !== "string" || !same(body.password, secret)) return json({ error: "Wrong password." }, 401);
 
   const expires = String(Date.now() + SESSION_SECONDS * 1000);
@@ -63,7 +70,7 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   if (!isAdmin(request)) return json({ error: "Sign in first." }, 401);
   const supabase = getSupabase();
-  if (!supabase) return json({ error: "Supabase environment variables are not set." }, 500);
+  if (!supabase) return serverError("Supabase environment variables are not set.");
 
   const rows: SubmissionRow[] = [];
   for (let from = 0; ; from += PAGE) {
@@ -73,7 +80,7 @@ export async function GET(request: NextRequest) {
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, from + PAGE - 1);
-    if (error) return json({ error: `Could not load submissions: ${error.message}` }, 500);
+    if (error) return serverError(`Could not load submissions: ${error.message}`);
     rows.push(...(data as SubmissionRow[]));
     if (data.length < PAGE) break;
   }
@@ -83,7 +90,7 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   if (!isAdmin(request)) return json({ error: "Sign in first." }, 401);
   const supabase = getSupabase();
-  if (!supabase) return json({ error: "Supabase environment variables are not set." }, 500);
+  if (!supabase) return serverError("Supabase environment variables are not set.");
 
   const { id, action } = await readBody(request);
   if (typeof id !== "string" || !id) return json({ error: "Missing submission id." }, 400);
@@ -92,7 +99,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const found = await supabase.from("submissions").select("*").eq("id", id).maybeSingle();
-  if (found.error) return json({ error: found.error.message }, 500);
+  if (found.error) return serverError(found.error.message);
   const row = found.data as SubmissionRow | null;
   if (!row) return json({ error: "That submission no longer exists." }, 404);
   // Approving twice would re-roll a free listing's date.
@@ -122,7 +129,7 @@ export async function PATCH(request: NextRequest) {
     .eq("tier", row.tier)
     .select("*")
     .maybeSingle();
-  if (error) return json({ error: error.message }, 500);
+  if (error) return serverError(error.message);
   if (!data) return json({ error: "This submission changed just now. Refresh and try again." }, 409);
 
   // Public pages update on their next request.

@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { notifyDiscordError } from "@/lib/discord";
 import { deliverEmail, fallbackEmail, submissionEmail } from "@/lib/email";
 import { getStripe } from "@/lib/stripe";
 import { saveSubmission } from "@/lib/store";
@@ -6,7 +7,10 @@ import { fromMetadata } from "@/lib/submission";
 
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret) return new Response("Webhook is not configured.", { status: 500 });
+  if (!secret) {
+    await notifyDiscordError("Stripe webhook", "STRIPE_WEBHOOK_SECRET is not set.");
+    return new Response("Webhook is not configured.", { status: 500 });
+  }
 
   // Signature verification needs the raw body, so read it as text.
   const payload = await request.text();
@@ -35,6 +39,7 @@ export async function POST(request: Request) {
       }
     } catch (error) {
       console.error(`Could not format paid session ${session.id}:`, error);
+      await notifyDiscordError("Could not format paid session", error, { session: session.id });
     }
     email ??= fallbackEmail(session.id, session.metadata, session.customer_details?.email ?? session.customer_email);
 
@@ -45,6 +50,7 @@ export async function POST(request: Request) {
         await saveSubmission(submission, payment);
       } catch (error) {
         console.error(`Save failed for ${session.id}:`, error);
+        await notifyDiscordError("Paid submission save failed", error, { session: session.id });
         failed = true;
       }
     }
@@ -52,6 +58,7 @@ export async function POST(request: Request) {
       await deliverEmail(email, session.id);
     } catch (error) {
       console.error(`Email failed for ${session.id}:`, error);
+      await notifyDiscordError("Paid submission email failed", error, { session: session.id });
       failed = true;
     }
     if (failed) return new Response("Processing failed.", { status: 500 }); // Stripe will retry.

@@ -1,7 +1,7 @@
 import { getTools } from "@/lib/getTools";
 import type { Submission } from "@/lib/submission";
 import { getSupabase } from "@/lib/supabase";
-import { findListing, slugify } from "@/lib/tools";
+import { slugify } from "@/lib/tools";
 
 const PIN_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -80,7 +80,7 @@ export async function saveSubmission(s: Submission, payment?: Payment): Promise<
       alternatives_to: s.alternativesTo ? s.alternativesTo.split(",") : [],
       founder_email: s.founderEmail,
       status: "pending",
-      upvotes: findListing(s.url, s.name, catalog) && s.claim ? 0 : 1,
+      upvotes: 0,
       is_claim: Boolean(s.claim),
     }),
   );

@@ -1,3 +1,4 @@
+import { notifyDiscordError } from "@/lib/discord";
 import { launchTiers } from "@/lib/launchTiers";
 import { rateLimit } from "@/lib/rateLimit";
 import { getStripe } from "@/lib/stripe";
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
     return Response.json({ url: session.url });
   } catch (error) {
     console.error("Checkout failed:", error);
+    await notifyDiscordError("Checkout failed", error, { tier: tier.id });
     return Response.json({ error: "Checkout is unavailable right now. Try again shortly." }, { status: 500 });
   }
 }
