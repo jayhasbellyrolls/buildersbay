@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import SubmitForm from "@/components/SubmitForm";
+import { getTools } from "@/lib/getTools";
 import { categories, findListing, pricingModels } from "@/lib/tools";
 import { siteConfig } from "@/siteConfig";
 
@@ -19,7 +20,7 @@ async function Prefilled({ searchParams }: { searchParams: Search }) {
   const tier = params.tier === "pinned" || params.tier === "fast-track" ? params.tier : undefined;
   const canceled = params.canceled === "1";
   // A claim only counts if it points at a real listing, whose other fields are carried over too.
-  const claimed = params.claim === "1" ? findListing(url, name) : undefined;
+  const claimed = params.claim === "1" ? findListing(url, name, await getTools()) : undefined;
   return (
     <SubmitForm
       key={`${url}|${name}|${tier}|${canceled}|${claimed?.slug}`}

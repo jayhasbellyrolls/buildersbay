@@ -13,6 +13,7 @@ import {
   platforms,
   popularAlternatives,
   pricingModels,
+  slugify,
   type Category,
   type PricingModel,
   type Tool,
@@ -95,6 +96,7 @@ export default function Directory({ tools }: { tools: Tool[] }) {
               options: popularAlternatives,
               value: alternative,
               onSelect: (value) => select(() => setAlternative(value)),
+              href: (name) => `/alternatives/${slugify(name)}`,
             },
           ]}
         />

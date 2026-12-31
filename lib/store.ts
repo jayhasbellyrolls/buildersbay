@@ -34,6 +34,19 @@ export async function saveSubmission(s: Submission, payment?: Payment): Promise<
     pinned_until: payment && s.tier === "pinned" ? new Date(payment.paidAt.getTime() + PIN_MS).toISOString() : null,
   };
 
+  // An upgrade keeps the founder's latest edits. Empty image fields leave the saved images alone.
+  const details = {
+    name: s.name,
+    tagline: s.tagline,
+    description: s.description,
+    category: s.category,
+    platforms: s.platforms.split(","),
+    pricing_model: s.pricingModel,
+    alternatives_to: s.alternativesTo ? s.alternativesTo.split(",") : [],
+    ...(s.logoUrl && { logo_url: s.logoUrl }),
+    ...(s.screenshotUrl && { screenshot_url: s.screenshotUrl }),
+  };
+
   // The same founder and website still waiting in the free queue.
   const rows = check(
     await supabase
@@ -47,12 +60,13 @@ export async function saveSubmission(s: Submission, payment?: Payment): Promise<
   const queued = rows?.find((r) => r.status === "pending" || Date.parse(r.publish_at) > Date.now());
   if (queued) {
     if (!payment) return false;
-    // An upgrade moves the queued row up instead of creating a second listing.
-    const images = {
-      ...(s.logoUrl && { logo_url: s.logoUrl }),
-      ...(s.screenshotUrl && { screenshot_url: s.screenshotUrl }),
-    };
-    check(await supabase.from("submissions").update({ ...paid, ...images, status: "pending", publish_at: null }).eq("id", queued.id));
+    // An upgrade moves the queued row up instead of creating a second listing. It returns to review, edits included.
+    check(
+      await supabase
+        .from("submissions")
+        .update({ ...paid, ...details, ...(s.claim && { is_claim: true }), status: "pending", publish_at: null })
+        .eq("id", queued.id),
+    );
     return true;
   }
 
@@ -67,17 +81,9 @@ export async function saveSubmission(s: Submission, payment?: Payment): Promise<
   check(
     await supabase.from("submissions").insert({
       ...paid,
+      ...details,
       slug,
-      name: s.name,
       url: s.url,
-      tagline: s.tagline,
-      description: s.description,
-      logo_url: s.logoUrl || null,
-      screenshot_url: s.screenshotUrl || null,
-      category: s.category,
-      platforms: s.platforms.split(","),
-      pricing_model: s.pricingModel,
-      alternatives_to: s.alternativesTo ? s.alternativesTo.split(",") : [],
       founder_email: s.founderEmail,
       status: "pending",
       upvotes: 0,

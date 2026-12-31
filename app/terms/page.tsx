@@ -12,7 +12,7 @@ export default function TermsPage() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-12 text-muted">
       <h1 className="font-display text-4xl font-bold tracking-tight text-ink">Terms</h1>
-      <p className="mt-3 text-sm">Last updated 30 December 2026</p>
+      <p className="mt-3 text-sm">Last updated 31 December 2026</p>
 
       <h2 className={heading}>Listing rules</h2>
       <p className="mt-2">
@@ -23,7 +23,7 @@ export default function TermsPage() {
 
       <h2 className={heading}>Review times</h2>
       <p className="mt-2">
-        Free submissions are currently reviewed in about 4–6 weeks. Paid submissions are reviewed and published within a few
+        Free submissions are currently reviewed in about 4–8 weeks. Paid submissions are reviewed and published within a few
         hours of payment.
       </p>
 

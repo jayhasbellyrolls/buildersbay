@@ -1,0 +1,16 @@
+Subject: {name} on BuildersBay
+
+Hey,
+
+Saw {name} on {source} and put together a listing for it on BuildersBay.
+
+BuildersBay is a curated site built for indie founders. Your listing gets a permanent page that people, search engines and AI assistants can find and read.
+
+It's free and takes 2 mins to check and submit here:
+{prefilled_link}
+
+Reply "stop" if you think this isn't relevant to you.
+
+All the best,
+Jay
+BuildersBay

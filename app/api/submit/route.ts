@@ -6,7 +6,7 @@ import { saveSubmission } from "@/lib/store";
 import { isFlagged, validateSubmission } from "@/lib/submission";
 
 export async function POST(request: Request) {
-  const limited = rateLimit(request);
+  const limited = rateLimit(request, "submit");
   if (limited) return limited;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

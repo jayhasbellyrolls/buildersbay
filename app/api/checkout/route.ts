@@ -1,11 +1,12 @@
 import { notifyDiscordError } from "@/lib/discord";
+import { getTools } from "@/lib/getTools";
 import { launchTiers } from "@/lib/launchTiers";
 import { rateLimit } from "@/lib/rateLimit";
 import { getStripe } from "@/lib/stripe";
 import { toMetadata, validateSubmission } from "@/lib/submission";
 
 export async function POST(request: Request) {
-  const limited = rateLimit(request);
+  const limited = rateLimit(request, "checkout");
   if (limited) return limited;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -14,7 +15,15 @@ export async function POST(request: Request) {
     return Response.json({ error: "We couldn’t start checkout. Reload the page and try again." }, { status: 400 });
   }
 
-  const result = validateSubmission(body);
+  let tools;
+  try {
+    tools = await getTools();
+  } catch (error) {
+    console.error("Checkout could not load the directory:", error);
+    await notifyDiscordError("Checkout could not load the directory", error);
+    return Response.json({ error: "Checkout is unavailable right now. Try again shortly." }, { status: 500 });
+  }
+  const result = validateSubmission(body, { catalog: tools });
   if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
 
   const { submission } = result;

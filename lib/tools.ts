@@ -151,6 +151,31 @@ export function findListing(url: string, name: string, catalog: Tool[] = tools):
   );
 }
 
+/** The listing a claim replaces, if any. The public merge and the admin preview both use this, so they agree. */
+export function claimTarget(row: Pick<SubmissionRow, "slug" | "url" | "name">, catalog: Tool[]): Tool | undefined {
+  return catalog.find((t) => t.slug === row.slug) ?? findListing(row.url, row.name, catalog);
+}
+
+/**
+ * True if the email's domain is the website's domain, or one is a subdomain of the other.
+ * A hint for review, not proof of ownership: the address itself is never verified.
+ */
+export function emailMatchesSite(email: string, url: string): boolean {
+  const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase().replace(/\.$/, "");
+  let host: string;
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "").replace(/\.$/, "");
+  } catch {
+    return false;
+  }
+  // On a shared host, having the host's email says nothing about one page on it.
+  if (sharedHosts.includes(host) || !domain.includes(".")) return false;
+  return domain === host || domain.endsWith(`.${host}`) || host.endsWith(`.${domain}`);
+}
+
+/** What a reviewer needs to judge a claim. */
+export type ClaimCheck = { emailMatches: boolean; existing: Tool | null };
+
 /** Newest submissions first, then a spread across the catalog. */
 export const recentlyIndexed: Tool[] = [...[...listings].reverse(), ...indexed.filter((_, i) => i % 8 === 0)].slice(0, 14);
 
@@ -176,11 +201,8 @@ function toList(value: unknown): string[] {
 export function mergeSubmissions(base: Tool[], rows: SubmissionRow[]): Tool[] {
   const merged = [...base];
   for (const row of rows) {
-    let index = -1;
-    if (row.is_claim) {
-      const match = merged.find((t) => t.slug === row.slug) ?? findListing(row.url, row.name, merged);
-      if (match) index = merged.indexOf(match);
-    }
+    const match = row.is_claim ? claimTarget(row, merged) : undefined;
+    const index = match ? merged.indexOf(match) : -1;
     const old = merged[index];
     const free = row.tier === "standard";
     const slug = old?.slug ?? row.slug;

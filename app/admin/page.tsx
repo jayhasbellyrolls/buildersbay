@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { SubmissionRow, SubmissionStatus } from "@/lib/supabase";
+import type { ClaimCheck } from "@/lib/tools";
 
 type Action = "approve" | "publish_now" | "decline";
 
@@ -36,6 +37,7 @@ const date = (value: string) => new Date(value).toLocaleString(undefined, { date
 export default function AdminPage() {
   const [view, setView] = useState<"loading" | "login" | "ready">("loading");
   const [rows, setRows] = useState<SubmissionRow[]>([]);
+  const [claims, setClaims] = useState<Record<string, ClaimCheck>>({});
   const [tab, setTab] = useState<SubmissionStatus>("pending");
   const [now, setNow] = useState(0);
   const [busy, setBusy] = useState("");
@@ -49,6 +51,7 @@ export default function AdminPage() {
     if (!result.ok) return setError(result.error);
     setError("");
     setRows(result.data.submissions);
+    setClaims(result.data.claims ?? {});
   }
 
   const refresh = () => api("GET").then(show);
@@ -79,6 +82,8 @@ export default function AdminPage() {
   async function act(row: SubmissionRow, action: Action) {
     const refund = row.tier === "standard" ? "" : " They paid, so refund them in Stripe.";
     if (action === "decline" && !window.confirm(`Decline ${row.name}?${refund}`)) return;
+    const unmatched = claims[row.id] && !claims[row.id].emailMatches;
+    if (action !== "decline" && unmatched && !window.confirm(`${row.founder_email} does not match the website’s domain. Have you verified they own ${row.name}?`)) return;
     setBusy(row.id);
     setError("");
     const result = await api("PATCH", { id: row.id, action });
@@ -158,14 +163,48 @@ export default function AdminPage() {
 
       <ul className="space-y-4">
         {visible.map((row) => (
-          <Card key={row.id} row={row} now={now} disabled={Boolean(busy)} act={act} />
+          <Card key={row.id} row={row} claim={claims[row.id]} now={now} disabled={Boolean(busy)} act={act} />
         ))}
       </ul>
     </main>
   );
 }
 
-function Card({ row, now, disabled, act }: { row: SubmissionRow; now: number; disabled: boolean; act: (row: SubmissionRow, action: Action) => void }) {
+function ClaimReview({ claim, live }: { claim: ClaimCheck; live: boolean }) {
+  const { emailMatches, existing } = claim;
+  return (
+    <div className={`mt-3 rounded-xl border p-3 text-sm ${emailMatches ? "border-zinc-700" : "border-red-700 bg-red-950/40"}`}>
+      <p className={emailMatches ? "text-zinc-300" : "font-bold text-red-300"}>
+        {emailMatches
+          ? "Email domain matches the website. The address itself is not verified."
+          : "⚠ Email domain does not match the website. Verify ownership before accepting."}
+      </p>
+      {!live && !existing && <p className="mt-1 text-amber-300">No live listing matches, so this would publish as a new one.</p>}
+      {existing && (
+        <div className="mt-2 break-words border-t border-zinc-800 pt-2 text-zinc-400">
+          <p className="text-xs font-bold uppercase text-zinc-500">Would replace this live listing</p>
+          <div className="mt-1 flex gap-3">
+            {existing.logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={existing.logoUrl} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-lg bg-zinc-950 object-contain" />
+            )}
+            <div className="min-w-0">
+              <a href={`/tool/${existing.slug}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-300 hover:underline">{existing.name}</a>
+              <p>{existing.url}</p>
+              <p className="text-zinc-300">{existing.tagline}</p>
+              <p>{existing.description}</p>
+              <p>
+                {existing.category} · {existing.pricingModel} · {existing.editorial ? "editorial" : existing.tier}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Card({ row, claim, now, disabled, act }: { row: SubmissionRow; claim?: ClaimCheck; now: number; disabled: boolean; act: (row: SubmissionRow, action: Action) => void }) {
   const [badge, badgeColor] = tierBadges[row.tier];
   const scheduled = row.status === "approved" && row.publish_at !== null && Date.parse(row.publish_at) > now;
   const alternatives = row.alternatives_to ?? [];
@@ -193,6 +232,8 @@ function Card({ row, now, disabled, act }: { row: SubmissionRow; now: number; di
           </p>
         </div>
       </div>
+
+      {claim && <ClaimReview claim={claim} live={row.status === "approved" && !scheduled} />}
 
       <p className="mt-3 break-words font-medium">{row.tagline}</p>
       <details className="mt-1 text-sm text-zinc-400">

@@ -1,20 +1,40 @@
 #!/usr/bin/env python3
 """Find fresh indie software launches and their public contact emails.
 
-Usage:  python scripts/scrape_tools.py [--limit 15]
+Usage:  python scripts/scrape_tools.py [--limit 30] [--page 1]
 
-Sources: Hacker News (Algolia API) and the Product Hunt feed. Standard library only.
+--limit is the number of new leads WITH an email to find. --page goes further back in Show HN
+(1 = newest 100 posts, 2 = the 100 before those).
+
+Sources: Hacker News (Algolia API), the Product Hunt feed, SaaSHub and AlternativeTo.
+SaaSHub and AlternativeTo need Playwright (pip install playwright && playwright install chromium);
+without it they are skipped. The browser runs headless, so no window appears.
+Everything else is standard library.
 Appends to scripts/leads.csv and scripts/new_listings.json (review entries, then
 paste them into "listings" in data/tools.json).
 """
 import argparse, csv, gzip, html, json, re, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import urlencode, urljoin, urlparse
+from urllib.parse import parse_qs, quote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
-HN_API = "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&hitsPerPage=50"
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+HN_API = "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&hitsPerPage=100"
 PH_FEED = "https://www.producthunt.com/feed"
+SAASHUB_PAGES = ("https://www.saashub.com",)
+ALTERNATIVETO_PAGES = ()  # found through DuckDuckGo only
+DDG_SEARCH = "https://html.duckduckgo.com/html/?df=m&q="  # df=m: results from the past month
+CHALLENGE_TITLE = r"just a moment|attention required|access denied"
+PLAYWRIGHT_TIP = "Tip: pip install playwright && playwright install chromium"
+MAX_PRODUCT_PAGES = 40  # most product pages opened per site in one run
+# SaaSHub paths that look like a product page but are not one.
+SAASHUB_NOT_PRODUCTS = {"about", "blog", "categories", "contact", "login", "privacy", "recently-verified",
+                        "register", "search", "submit", "terms", "pricing", "faq", "newsletter"}
 AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
          "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 
@@ -22,10 +42,13 @@ SCRIPTS = Path(__file__).resolve().parent
 TOOLS_JSON = SCRIPTS.parent / "data" / "tools.json"
 LEADS = SCRIPTS / "leads.csv"
 NEW_LISTINGS = SCRIPTS / "new_listings.json"
-FIELDS = ["name", "url", "tagline", "email", "prefilled_link", "status"]
+BASE_FIELDS = ["name", "url", "tagline", "email", "prefilled_link", "status"]
+FIELDS = BASE_FIELDS + ["source", "last_sent_at"]
+DEFAULT_SOURCE = "Hacker News"
 
 SKIP = ("github.com", "youtube.com", "youtu.be", "x.com", "twitter.com", "medium.com",
-        "substack.com", "apple.com", "play.google.com", "producthunt.com", "ycombinator.com")
+        "substack.com", "apple.com", "play.google.com", "producthunt.com", "ycombinator.com",
+        "saashub.com", "alternativeto.net", "facebook.com", "linkedin.com", "instagram.com")
 # Shared hosts: an address at the host itself belongs to the platform, not the founder.
 PLATFORMS = ("vercel.app", "netlify.app", "github.io", "pages.dev", "web.app",
              "onrender.com", "fly.dev", "herokuapp.com", "gumroad.com")
@@ -74,14 +97,16 @@ def clean(text):
     return " ".join(html.unescape(text or "").split())
 
 
-def hn_launches():
-    hits = json.loads(fetch(HN_API)[1]).get("hits", [])
+def hn_launches(page_number=1):
+    hits = json.loads(fetch(f"{HN_API}&page={page_number - 1}")[1]).get("hits", [])  # API counts from 0
+    if not hits:
+        print(f"Hacker News: nothing on page {page_number}")
     for hit in hits:
         if not hit.get("url"):
             continue
         title = re.sub(r"^Show HN:\s*", "", clean(hit.get("title")), flags=re.I)
         parts = re.split(r"\s+[\u2013\u2014-]\s+|:\s+|,\s+", title, maxsplit=1)
-        yield {"url": hit["url"], "name": parts[0], "hint": parts[-1]}
+        yield {"url": hit["url"], "name": parts[0], "hint": parts[-1], "source": "Hacker News"}
 
 
 def ph_launches():
@@ -104,9 +129,153 @@ def ph_launches():
             blocked += 1
             continue
         hint = clean(re.sub(r"<[^>]+>", " ", body.split("</p>")[0]))
-        yield {"url": url, "name": name, "hint": hint}
+        yield {"url": url, "name": name, "hint": hint, "source": "Product Hunt"}
     if blocked:
         print(f"Product Hunt: {blocked} links could not be followed")
+
+
+def product_path(source, url):
+    """The address of a product's page on the listing site, or None for any other link."""
+    parsed = urlparse(url)
+    path = parsed.path.rstrip("/")
+    if source == "SaaSHub":
+        slug = path.lstrip("/")
+        if (host_of(url) == "saashub.com" and re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug)
+                and slug not in SAASHUB_NOT_PRODUCTS and not slug.endswith("-alternatives")):
+            return f"https://www.saashub.com/{slug}"
+    else:
+        match = re.fullmatch(r"/software/([^/]+)(?:/about)?", path)
+        if host_of(url) == "alternativeto.net" and match:
+            return f"https://alternativeto.net/software/{match.group(1)}/about/"
+    return None
+
+
+def page_links(page):
+    return page.eval_on_selector_all("a[href]", """els => els.map(a => ({
+        href: a.href, rel: a.rel || '',
+        text: (a.innerText || a.title || a.getAttribute('aria-label') || '').trim()}))""")
+
+
+def website_link(context, links, listing_host):
+    """The product's own site: a link labelled as its website, or showing its domain as text."""
+    for link in links:
+        href, text = link["href"], " ".join(link["text"].split()).lower()
+        if not href.startswith(("http://", "https://")) or "sponsored" in link["rel"]:
+            continue
+        labelled = re.search(r"\b(official (web ?)?site|official website|visit (the )?(web ?)?site)\b", text) \
+            or text in ("website", "visit")
+        host = host_of(href)
+        if not (labelled or text.removeprefix("www.").rstrip("/") == host):
+            continue
+        if host == listing_host:  # a redirect through the listing site: follow it
+            try:
+                href = context.request.get(href, timeout=15000).url
+            except Exception:
+                continue
+            host = host_of(href)
+        if host and not matches(host, SKIP):
+            return href
+    return None
+
+
+def search_products(source):
+    """Product pages found through DuckDuckGo."""
+    domain = "saashub.com" if source == "SaaSHub" else "alternativeto.net"
+    try:
+        results = fetch(DDG_SEARCH + quote(f"site:{domain}"))[1]
+    except Exception as error:
+        print(f"{source}: DuckDuckGo search failed: {error}")
+        return []
+    products = []
+    for href in re.findall(r'href="([^"]+)"', results):
+        href = html.unescape(href)
+        # Result links are redirects that carry the real address in "uddg".
+        target = parse_qs(urlparse(href).query).get("uddg", [href])[0]
+        if not target.startswith(("http://", "https://")):
+            continue
+        product = product_path(source, target)
+        if product and product not in products:
+            products.append(product)
+    print(f"{source}: DuckDuckGo found {len(products)} product links")
+    return products
+
+
+def launch_browser(playwright):
+    """No window: installed Google Chrome if there is one, else Playwright's Chromium."""
+    options = {"headless": True, "args": ["--disable-blink-features=AutomationControlled"]}
+    try:
+        return playwright.chromium.launch(channel="chrome", **options)
+    except Exception:
+        return playwright.chromium.launch(**options)
+
+
+def browser_launches(source, listing_pages, known, want):
+    """Collect up to `want` new tools with a headless browser, then close it."""
+    if sync_playwright is None:
+        return []
+    found, hosts = [], set()
+    with sync_playwright() as playwright:
+        try:
+            browser = launch_browser(playwright)
+        except Exception as error:
+            print(f"{source} skipped, Chromium did not start: {str(error).splitlines()[0]}")
+            print(PLAYWRIGHT_TIP)
+            return []
+        # No user agent override: the browser's own one matches its real version.
+        context = browser.new_context(locale="en-US")
+        page = context.new_page()
+
+        def visit(url):
+            response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(2000)
+            challenged = re.search(CHALLENGE_TITLE, page.title(), re.I)
+            if challenged:  # some checks clear by themselves after a few seconds
+                page.wait_for_timeout(10000)
+                if re.search(CHALLENGE_TITLE, page.title(), re.I):
+                    raise RuntimeError("blocked by a bot check")
+            elif response and response.status >= 400:
+                raise RuntimeError(f"HTTP {response.status}")
+            return page_links(page)
+
+        products = []
+        for listing_url in listing_pages:
+            try:
+                for link in visit(listing_url):
+                    product = product_path(source, link["href"])
+                    if product and product not in products:
+                        products.append(product)
+            except Exception as error:
+                print(f"{source}: could not read {listing_url}: {str(error).splitlines()[0]}")
+
+        products += [p for p in search_products(source) if p not in products]
+
+        failures = 0  # in a row
+        for product in products[:MAX_PRODUCT_PAGES]:
+            if len(found) >= want:
+                break
+            if failures >= 3:
+                print(f"{source}: 3 product pages failed in a row, stopping")
+                break
+            try:
+                links = visit(product)
+                failures = 0
+                url = website_link(context, links, host_of(product))
+                if not url or host_of(url) in known | hosts:
+                    continue
+                heading = page.locator("h1").first
+                name = clean(heading.inner_text(timeout=3000)) if heading.count() else ""
+                name = re.sub(r"\s+(alternatives|reviews?)\b.*$", "", name, flags=re.I)
+                name = name or product.removesuffix("/about/").rsplit("/", 1)[-1].replace("-", " ").title()
+                hosts.add(host_of(url))
+                found.append({"url": url, "name": name, "hint": "", "source": source})
+            except Exception as error:
+                failures += 1
+                print(f"{source}: skip {product}: {str(error).splitlines()[0]}")
+        browser.close()
+    if not found:
+        print(f"{source}: no new tools found ({len(products)} product links seen). "
+              "If that is 0, the site blocked the browser or changed its layout.")
+    return found
 
 
 def known_hosts():
@@ -121,13 +290,34 @@ def known_hosts():
 
 
 def read_leads():
+    """Read leads.csv, filling in the columns that older files do not have."""
     if not LEADS.exists():
         return []
     with open(LEADS, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
-        if reader.fieldnames and reader.fieldnames != FIELDS:
+        columns = set(reader.fieldnames or [])
+        if columns and (set(BASE_FIELDS) - columns or columns - set(FIELDS)):
             raise SystemExit(f"{LEADS} has different columns. Rename it and run again.")
-        return list(reader)
+        rows = list(reader)
+    for row in rows:
+        row["source"] = row.get("source") or DEFAULT_SOURCE
+        row["last_sent_at"] = row.get("last_sent_at") or ""
+        if row["status"] == "sent":  # status written by the previous send script
+            row["status"] = "sent_1"
+    return rows
+
+
+def write_leads(rows):
+    """Replace the file in one step so an interrupted write cannot corrupt it."""
+    temp = LEADS.with_suffix(".csv.tmp")
+    with open(temp, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+    try:
+        temp.replace(LEADS)
+    except PermissionError:
+        raise SystemExit("Cannot update leads.csv. Close it in Excel and run again.")
 
 
 def meta_tags(page):
@@ -215,18 +405,24 @@ def safe_cell(value):
     return "'" + value if value.startswith(("=", "+", "-", "@")) else value
 
 
+def submit_link(url, name):
+    """Readable pre-filled link. Characters that would break it (space, &, #) stay encoded."""
+    return (f"https://buildersbay.org/submit?url={quote(url, safe=':/')}"
+            f"&name={quote(name, safe='')}")
+
+
 def save(lead):
     """Write each result as soon as it is found, so Ctrl+C loses nothing."""
     new_file = not LEADS.exists() or LEADS.stat().st_size == 0
-    query = urlencode({"url": lead["url"], "name": lead["name"]})
     with open(LEADS, "a", newline="", encoding="utf-8-sig" if new_file else "utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         if new_file:
             writer.writeheader()
         writer.writerow({"name": safe_cell(lead["name"]), "url": lead["url"],
                          "tagline": safe_cell(lead["tagline"]), "email": lead["email"],
-                         "prefilled_link": f"https://buildersbay.org/submit?{query}",
-                         "status": "pending" if lead["email"] else "no_email"})
+                         "prefilled_link": submit_link(lead["url"], lead["name"]),
+                         "status": "pending" if lead["email"] else "no_email",
+                         "source": lead["source"], "last_sent_at": ""})
     items = json.loads(NEW_LISTINGS.read_text(encoding="utf-8")) if NEW_LISTINGS.exists() else []
     items.append(listing(lead))
     NEW_LISTINGS.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -234,40 +430,60 @@ def save(lead):
 
 def main():
     args = argparse.ArgumentParser(description="Find indie launches and contact emails.")
-    args.add_argument("--limit", type=int, default=15)
+    args.add_argument("--limit", type=int, default=30, help="new leads with an email to find")
+    args.add_argument("--page", type=int, default=1, help="Show HN page, 1 = newest")
     opts = args.parse_args()
+    if opts.page < 1:
+        args.error("--page must be 1 or higher")
 
+    if LEADS.exists():
+        write_leads(read_leads())  # adds any missing columns before new rows are appended
     seen = known_hosts()
     saved = with_email = 0
-    for source in (hn_launches, ph_launches):
-        if saved >= opts.limit:
-            break
+    if sync_playwright is None:
+        print(PLAYWRIGHT_TIP)
+
+    def hacker_news():
+        yield from hn_launches(opts.page)
+
+    def saashub():
+        yield from browser_launches("SaaSHub", SAASHUB_PAGES, seen, opts.limit)
+
+    def alternativeto():
+        yield from browser_launches("AlternativeTo", ALTERNATIVETO_PAGES, seen, opts.limit)
+
+    # Take one tool from each source in turn, so the first source cannot use up the whole limit.
+    active = [(source.__name__, source()) for source in (hacker_news, ph_launches, saashub, alternativeto)]
+    while active and with_email < opts.limit:
+        source_name, launches = active.pop(0)
         try:
-            for launch in source():
-                if saved >= opts.limit:
-                    break
-                host = host_of(launch["url"])
-                if (not launch["url"].startswith(("http://", "https://")) or not host
-                        or matches(host, SKIP) or host in seen):
-                    continue
-                seen.add(host)
-                try:
-                    lead = inspect(launch)
-                except Exception as error:
-                    print(f"skip {host}: {error}")
-                    continue
-                if matches(lead["host"], SKIP) or (lead["host"] != host and lead["host"] in seen):
-                    continue
-                seen.add(lead["host"])
-                save(lead)
-                saved += 1
-                with_email += bool(lead["email"])
-                print(f"{lead['name']}: {lead['email'] or 'no email'}")
-                time.sleep(1)
+            launch = next(launches, None)
+            if launch is None:
+                continue
+            active.append((source_name, launches))
+            host = host_of(launch["url"])
+            if (not launch["url"].startswith(("http://", "https://")) or not host
+                    or matches(host, SKIP) or host in seen):
+                continue
+            seen.add(host)
+            try:
+                lead = inspect(launch)
+            except Exception as error:
+                print(f"skip {host}: {error}")
+                continue
+            if matches(lead["host"], SKIP) or (lead["host"] != host and lead["host"] in seen):
+                continue
+            seen.add(lead["host"])
+            lead["source"] = launch["source"]
+            save(lead)
+            saved += 1
+            with_email += bool(lead["email"])
+            print(f"{lead['name']}: {lead['email'] or 'no email'}")
+            time.sleep(1)
         except PermissionError:
             raise SystemExit("Could not write the output files. Close leads.csv if it is open in Excel.")
         except Exception as error:
-            print(f"{source.__name__} failed: {error}")
+            print(f"{source_name} failed: {error}")
 
     print(f"Saved {saved} new leads ({with_email} with an email) to {LEADS}")
 

@@ -4,14 +4,14 @@ export const launchTiers = [
     name: "Standard Queue",
     price: "$0",
     amount: 0,
-    blurb: "Standard review queue (estimated 4–6 weeks).",
+    blurb: "Standard review queue (estimated 4–8 weeks).",
   },
   {
     id: "fast-track",
     name: "Skip the Queue",
     price: "$19 one-time",
     amount: 1900,
-    blurb: "Priority review & live publication within hours + instant active status (skip the 4–6 week standard queue).",
+    blurb: "Priority review & live publication within hours + instant active status (skip the 4–8 week standard queue).",
   },
   {
     id: "pinned",

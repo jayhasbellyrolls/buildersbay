@@ -12,12 +12,15 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-12 text-muted">
       <h1 className="font-display text-4xl font-bold tracking-tight text-ink">Privacy</h1>
-      <p className="mt-3 text-sm">Last updated 30 December 2026</p>
+      <p className="mt-3 text-sm">Last updated 31 December 2026</p>
 
       <h2 className={heading}>What we collect</h2>
       <p className="mt-2">
         The listing details and email address you submit. We use them to review your submission, contact you about it and
         publish your listing. Listing details are public once published. Your email address is not.
+      </p>
+      <p className="mt-2">
+        Submitted tool details and founder contact emails are stored in our database (Supabase) to operate the directory.
       </p>
 
       <h2 className={heading}>Who processes it</h2>

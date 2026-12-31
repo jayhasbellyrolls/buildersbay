@@ -5,6 +5,8 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
 import { rateLimit } from "@/lib/rateLimit";
 
 const MAX_BYTES = 1_000_000;
+// Tags are only searched in the start of the page, and every pattern below is bounded, so hostile HTML can't tie up the CPU.
+const MAX_PARSE = 65536;
 
 // This route fetches user-supplied URLs, so it must never reach private or internal addresses.
 const blocked = new BlockList();
@@ -103,7 +105,7 @@ function attributes(tag: string) {
 }
 
 export async function GET(request: Request) {
-  const limited = rateLimit(request);
+  const limited = rateLimit(request, "fetch-meta");
   if (limited) return limited;
 
   const input = new URL(request.url).searchParams.get("url")?.trim();
@@ -117,8 +119,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { html, url } = await fetchHtml(target);
-    const tags = (name: string) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map((m) => attributes(m[0]));
+    const { html: page, url } = await fetchHtml(target);
+    const html = page.slice(0, MAX_PARSE);
+    const tags = (name: string) => [...html.matchAll(new RegExp(`<${name}\\b[^>]{1,1000}>`, "gi"))].map((m) => attributes(m[0]));
     const metas = tags("meta");
     const meta = (key: string) => clean(metas.find((a) => (a.name ?? a.property)?.toLowerCase() === key)?.content);
     const icon = tags("link").find((a) => a.rel?.toLowerCase().split(/\s+/).includes("icon"))?.href;
@@ -135,7 +138,7 @@ export async function GET(request: Request) {
       return resolved?.protocol === "https:" && resolved.href.length <= 500 ? resolved.href : "";
     };
     return Response.json({
-      title: clean(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]),
+      title: clean(/<title[^>]{0,1000}>([^<]{0,1000})<\/title>/i.exec(html)?.[1]),
       description: meta("description") || meta("og:description"),
       favicon,
       logoUrl: httpsUrl(favicon),

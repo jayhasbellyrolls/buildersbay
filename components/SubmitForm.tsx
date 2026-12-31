@@ -269,7 +269,7 @@ export default function SubmitForm({
       setQueuedUrl(form.url);
       setResult({
         heading: "You’re in the Standard Queue",
-        body: `${form.name} is in the standard review queue (estimated 4–6 weeks).`,
+        body: `${form.name} is in the standard review queue (estimated 4–8 weeks).`,
       });
       setSending(null);
     } catch (e) {

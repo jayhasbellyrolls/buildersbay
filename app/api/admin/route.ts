@@ -2,9 +2,10 @@ import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto"
 import { revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { notifyDiscordError } from "@/lib/discord";
-import { toolsTag } from "@/lib/getTools";
+import { getTools, toolsTag } from "@/lib/getTools";
 import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase, type SubmissionRow } from "@/lib/supabase";
+import { claimTarget, emailMatchesSite, type ClaimCheck, type Tool } from "@/lib/tools";
 
 const COOKIE = "bb_admin";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
   }
   if (body.action !== "login") return json({ error: "Unknown action." }, 400);
 
-  const limited = rateLimit(request); // slows password guessing
+  const limited = rateLimit(request, "admin"); // slows password guessing
   if (limited) return limited;
 
   const secret = process.env.ADMIN_PASSWORD;
@@ -84,7 +85,24 @@ export async function GET(request: NextRequest) {
     rows.push(...(data as SubmissionRow[]));
     if (data.length < PAGE) break;
   }
-  return json({ submissions: rows });
+
+  // For each claim: whether the email fits the website, and which live listing it would replace.
+  let catalog: Tool[];
+  try {
+    catalog = await getTools();
+  } catch (error) {
+    return serverError(`Could not load listings to check claims: ${error instanceof Error ? error.message : error}`);
+  }
+  const now = Date.now();
+  const claims: Record<string, ClaimCheck> = {};
+  for (const row of rows) {
+    if (!row.is_claim) continue;
+    // A claim that is already live has replaced its target, so there is nothing left to preview.
+    const live = row.status === "approved" && row.publish_at !== null && Date.parse(row.publish_at) <= now;
+    const existing = live ? undefined : claimTarget(row, catalog);
+    claims[row.id] = { emailMatches: emailMatchesSite(row.founder_email, existing?.url ?? row.url), existing: existing ?? null };
+  }
+  return json({ submissions: rows, claims });
 }
 
 export async function PATCH(request: NextRequest) {
